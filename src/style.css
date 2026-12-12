@@ -85,7 +85,7 @@
   .primary { background: var(--accent); color: var(--chrome); }
 }
 #editor .cm-editor { height: 100%; outline: none; font-size: var(--size); }
-#editor .cm-scroller { font-family: var(--editor-font); line-height: var(--leading); overflow: auto; }
+#editor .cm-scroller { font-family: var(--editor-font, var(--font)); line-height: var(--leading); overflow: auto; }
 #editor .cm-content { padding: var(--padding) 0 40vh; caret-color: var(--accent); }
 #editor .cm-line { padding: 0 14px; }
 #editor .cm-gutters { background: var(--paper); border-right: 1px solid var(--line); color: var(--muted); }

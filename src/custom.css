@@ -11,6 +11,7 @@
   --current-line: #ffffff07;
   --syntax-url: #a2c7ff;
   --syntax-code: #e8bd92;
+  /* 글꼴을 직접 지정할 때는 예: "Pretendard", "Malgun Gothic", sans-serif */
   --editor-font: var(--selected-editor-font, "Malgun Gothic", sans-serif);
   --size: 16px;
   --leading: 1.85;
@@ -36,7 +37,7 @@
 
 /* 본문 글꼴, 여백, 커서와 현재 줄 */
 #editor .cm-editor { font-size: var(--size); }
-#editor .cm-scroller { font-family: var(--editor-font); line-height: var(--leading); }
+#editor .cm-scroller { font-family: var(--editor-font, var(--font)); line-height: var(--leading); }
 #editor .cm-content { padding: var(--padding) 0 40vh; caret-color: var(--accent); }
 #editor .cm-line { padding: 0 14px; }
 #editor .cm-activeLine, #editor .cm-activeLineGutter { background: var(--current-line); }
