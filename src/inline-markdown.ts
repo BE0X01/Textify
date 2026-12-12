@@ -19,13 +19,19 @@ export function listMarker(tree: MarkdownTree, marker: MarkdownNode, source: str
   let labels = lists.get(list.from);
   if (!labels) {
     labels = new Map();
-    let number: number | undefined;
+    const parentItem = list.parent;
+    const parentMark = parentItem?.name === 'ListItem' && parentItem.parent?.name === 'OrderedList'
+      ? parentItem.getChild('ListMark') : null;
+    const prefix = parentMark
+      ? listMarker(tree, parentMark, read(parentMark.from, parentMark.to), read)
+      : '';
+    let number = parentMark ? 1 : undefined;
     for (let item = list.firstChild; item; item = item.nextSibling) {
       if (item.name !== 'ListItem') continue;
       const mark = item.getChild('ListMark');
       if (!mark) continue;
       number ??= Number.parseInt(read(mark.from, mark.to), 10);
-      labels.set(mark.from, (number++) + '.');
+      labels.set(mark.from, prefix + number++ + '.');
     }
     lists.set(list.from, labels);
   }
@@ -75,6 +81,8 @@ function decorate(view: EditorView) {
     const end = state.doc.lineAt(Math.max(from, to - 1)).to;
     return state.selection.ranges.some(range => range.from <= end && range.to >= start);
   };
+  const selectsMarker = (from: number, to: number) =>
+    state.selection.ranges.some(range => range.from < to && range.to >= from);
   function hide(from: number, to: number) {
     if (from >= to || raw(from, to)) return;
     const key = from + '/' + to;
@@ -103,9 +111,8 @@ function decorate(view: EditorView) {
       }
       if (name === 'ListMark') {
         const task = node.node.parent?.getChild('Task')?.getChild('TaskMarker');
-        if (task && !state.selection.ranges.some(range => range.from <= task.to && range.to >= task.from)) {
-          hide(node.from, node.to + (state.sliceDoc(node.to, node.to + 1) === ' ' ? 1 : 0));
-        } else if (raw(node.from, node.to)) {
+        if (task) return false;
+        if (selectsMarker(node.from, node.to)) {
           decorations.push(Decoration.mark({ class: 'md-list-mark' }).range(node.from, node.to));
         } else {
           const label = listMarker(tree, node.node, state.sliceDoc(node.from, node.to), (start, end) => state.sliceDoc(start, end));
@@ -114,11 +121,13 @@ function decorate(view: EditorView) {
         return false;
       }
       if (name === 'TaskMarker') {
-        if (!state.selection.ranges.some(range => range.from <= node.to && range.to >= node.from)) {
+        const mark = node.node.parent?.parent?.getChild('ListMark');
+        const from = mark?.from ?? node.from;
+        if (!selectsMarker(from, node.to)) {
           const checked = state.sliceDoc(node.from + 1, node.to - 1).toLowerCase() === 'x';
           decorations.push(Decoration.replace({
             widget: new TaskCheckbox(node.from, checked),
-          }).range(node.from, node.to));
+          }).range(from, node.to));
         }
         return false;
       }

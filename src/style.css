@@ -84,9 +84,18 @@
   #toggle[aria-pressed=true] { color: var(--accent); background: #70d8bc12; }
   .primary { background: var(--accent); color: var(--chrome); }
 }
-#editor .cm-editor { height: 100%; outline: none; font-size: var(--size); }
+#editor .cm-editor { height: 100%; outline: none; font-size: var(--editor-font-size, var(--size)); }
 #editor .cm-scroller { font-family: var(--editor-font, var(--font)); line-height: var(--leading); overflow: auto; }
-#editor .cm-content { padding: var(--padding) 0 40vh; caret-color: var(--accent); }
+#editor .cm-content {
+  padding: var(--padding) 0 40vh;
+  caret-color: var(--accent);
+  font-size: var(--editor-font-size, inherit);
+  font-weight: var(--editor-font-weight, normal);
+  font-variant-ligatures: var(--editor-font-ligatures, normal);
+  font-variant-numeric: var(--editor-font-numeric, normal);
+  font-variant-position: var(--editor-font-position, normal);
+  font-feature-settings: var(--editor-font-features, normal);
+}
 #editor .cm-line { padding: 0 14px; }
 #editor .cm-gutters { background: var(--paper); border-right: 1px solid var(--line); color: var(--muted); }
 #editor .cm-lineNumbers .cm-gutterElement { min-width: 38px; padding: 0 6px; }
@@ -140,10 +149,10 @@
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
 }
-#editor .md-list-mark { color: var(--accent); }
+#editor .md-list-mark { color: var(--accent); vertical-align: var(--editor-symbol-align, baseline); }
 #editor .md-task-checkbox {
   margin: 0 .2em 0 0;
-  vertical-align: -.12em;
+  vertical-align: var(--editor-symbol-align, -.12em);
 }
 input:is([type="checkbox"], [type="radio"]) {
   appearance: none;

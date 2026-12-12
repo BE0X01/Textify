@@ -3,7 +3,7 @@
 
 !ifndef BUILD_UNINSTALLER
 Var TextifyFolderInput
-Var TextifyFolderPreview
+Var TextifyFolderError
 
 LangString TEXTIFY_DIR_TITLE 1042 "설치 위치 선택"
 LangString TEXTIFY_DIR_TITLE 1033 "Choose installation location"
@@ -11,8 +11,6 @@ LangString TEXTIFY_DIR_SUBTITLE 1042 "Textify를 설치할 위치를 선택하�
 LangString TEXTIFY_DIR_SUBTITLE 1033 "Choose where to install Textify."
 LangString TEXTIFY_DIR_BROWSE 1042 "찾아보기…"
 LangString TEXTIFY_DIR_BROWSE 1033 "Browse…"
-LangString TEXTIFY_DIR_PREVIEW 1042 "실제 설치 경로"
-LangString TEXTIFY_DIR_PREVIEW 1033 "Final installation path"
 LangString TEXTIFY_DIR_INVALID 1042 "드라이브 문자 또는 네트워크 경로로 시작하는 폴더를 입력하세요."
 LangString TEXTIFY_DIR_INVALID 1033 "Enter a folder starting with a drive letter or a network path."
 
@@ -66,30 +64,28 @@ FunctionEnd
     ${NSD_CreateBrowseButton} 77% 29u 23% 16u "$(TEXTIFY_DIR_BROWSE)"
     Pop $0
     ${NSD_OnClick} $0 textifyBrowseFolder
-    ${NSD_CreateLabel} 0 57u 100% 12u "$(TEXTIFY_DIR_PREVIEW)"
-    Pop $0
-    ${NSD_CreateLabel} 0 72u 100% 34u ""
-    Pop $TextifyFolderPreview
-    Call textifyRefreshDirectoryPreview
+    ${NSD_CreateLabel} 0 57u 100% 25u ""
+    Pop $TextifyFolderError
+    Call textifyValidateDirectory
     nsDialogs::Show
   FunctionEnd
 
   Function textifyDirectoryEdited
     Pop $0
-    Call textifyRefreshDirectoryPreview
+    Call textifyValidateDirectory
   FunctionEnd
 
-  Function textifyRefreshDirectoryPreview
+  Function textifyValidateDirectory
     ${NSD_GetText} $TextifyFolderInput $0
     Push $0
     Call textifyNormalizeDirectory
     Pop $0
     GetDlgItem $1 $HWNDPARENT 1
     ${If} $0 == ""
-      ${NSD_SetText} $TextifyFolderPreview "$(TEXTIFY_DIR_INVALID)"
+      ${NSD_SetText} $TextifyFolderError "$(TEXTIFY_DIR_INVALID)"
       EnableWindow $1 0
     ${Else}
-      ${NSD_SetText} $TextifyFolderPreview "$0"
+      ${NSD_SetText} $TextifyFolderError ""
       EnableWindow $1 1
     ${EndIf}
   FunctionEnd
@@ -105,7 +101,7 @@ FunctionEnd
       Pop $0
       ${If} $0 != ""
         ${NSD_SetText} $TextifyFolderInput "$0"
-        Call textifyRefreshDirectoryPreview
+        Call textifyValidateDirectory
       ${EndIf}
     ${EndIf}
   FunctionEnd

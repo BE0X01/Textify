@@ -11,9 +11,20 @@
   --current-line: #ffffff07;
   --syntax-url: #a2c7ff;
   --syntax-code: #e8bd92;
-  /* 글꼴을 직접 지정할 때는 예: "Pretendard", "Malgun Gothic", sans-serif */
   --editor-font: var(--selected-editor-font, "Malgun Gothic", sans-serif);
   --size: 16px;
+  --editor-font-size: var(--size);
+  --editor-font-weight: 400;
+  /* 합자 · normal / none / common-ligatures */
+  --editor-font-ligatures: normal;
+  /* 숫자 폭 · normal / tabular-nums / proportional-nums */
+  --editor-font-numeric: normal;
+  /* 위첨자·아래첨자 · normal / super / sub */
+  --editor-font-position: normal;
+  /* OpenType 기능 · normal 또는 "vert" 1 등의 글꼴 기능 태그 */
+  --editor-font-features: normal;
+  /* 말머리와 체크박스의 세로 위치 · baseline / middle / 길이 값 */
+  --editor-symbol-align: -.12em;
   --leading: 1.85;
   --padding: 30px;
 }
@@ -36,7 +47,7 @@
 }
 
 /* 본문 글꼴, 여백, 커서와 현재 줄 */
-#editor .cm-editor { font-size: var(--size); }
+#editor .cm-editor { font-size: var(--editor-font-size, var(--size)); }
 #editor .cm-scroller { font-family: var(--editor-font, var(--font)); line-height: var(--leading); }
 #editor .cm-content { padding: var(--padding) 0 40vh; caret-color: var(--accent); }
 #editor .cm-line { padding: 0 14px; }
@@ -64,7 +75,7 @@
 #editor .cm-line.md-code { background: var(--chrome); font-family: Consolas, monospace; }
 #editor .cm-line.md-rule::after { inset: 50% 14px auto; border-top: 1px solid var(--muted); }
 #editor .md-list-mark { color: var(--accent); }
-#editor .md-task-checkbox { margin: 0 .2em 0 0; vertical-align: -.12em; }
+#editor .md-task-checkbox { margin: 0 .2em 0 0; vertical-align: var(--editor-symbol-align, -.12em); }
 
 /* 찾기 패널과 스크롤바 */
 #editor .cm-panels { color: var(--text); background: var(--chrome); }
