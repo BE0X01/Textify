@@ -18,8 +18,9 @@ export function availableUpdate(release: Release, current: string): Update | und
   const order = [1, 2, 3].map(index => Number(matched[index]) - Number(installed[index]));
   if ((order.find(value => value !== 0) ?? 0) <= 0) return;
   const version = matched.slice(1).join('.');
-  const name = 'Textify Setup ' + version + '.exe';
-  if (!release.assets?.some(asset => asset.name === name && asset.state === 'uploaded')) return;
+  const names = ['Textify-Setup-' + version + '.exe', 'Textify Setup ' + version + '.exe'];
+  const name = names.find(filename => release.assets?.some(asset => asset.name === filename && asset.state === 'uploaded'));
+  if (!name) return;
   return {
     version,
     download: releaseRoot + '/download/' + encodeURIComponent(matched[0]) + '/' + encodeURIComponent(name),
