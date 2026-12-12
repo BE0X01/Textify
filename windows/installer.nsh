@@ -119,6 +119,42 @@ FunctionEnd
 !macroend
 !endif
 
+!ifndef BUILD_UNINSTALLER
+Var TextifyPreviousMachineDir
+
+!macro customInit
+  ReadRegStr $TextifyPreviousMachineDir HKLM "${INSTALL_REGISTRY_KEY}" "InstallLocation"
+!macroend
+
+!macro textifyRefreshUserAssociation CLASS
+  ReadRegStr $0 HKCU "Software\Classes\${CLASS}\shell\open\command" ""
+  StrCpy $1 0
+  ${If} $0 == '$\"$INSTDIR\Textify.exe$\" $\"%1$\"'
+    StrCpy $1 1
+  ${ElseIf} $TextifyPreviousMachineDir != ""
+  ${AndIf} $0 == '$\"$TextifyPreviousMachineDir\Textify.exe$\" $\"%1$\"'
+    StrCpy $1 1
+  ${ElseIf} $0 == '$\"$LOCALAPPDATA\Programs\Textify\Textify.exe$\" $\"%1$\"'
+  ${AndIfNot} ${FileExists} "$LOCALAPPDATA\Programs\Textify\Textify.exe"
+    StrCpy $1 1
+  ${EndIf}
+  ${If} $1 == 1
+    WriteRegStr HKCU "Software\Classes\${CLASS}\shell\open\command" "" '$\"$INSTDIR\Textify.exe$\" $\"%1$\"'
+    WriteRegExpandStr HKCU "Software\Classes\${CLASS}\DefaultIcon" "" "$INSTDIR\resources\textify.ico,0"
+  ${EndIf}
+!macroend
+!endif
+
+!macro textifyRemoveUserAssociation CLASS
+  ReadRegStr $0 HKCU "Software\Classes\${CLASS}\shell\open\command" ""
+  ReadRegStr $1 HKCU "Software\Classes\${CLASS}\DefaultIcon" ""
+  ${If} $0 == '$\"$INSTDIR\Textify.exe$\" $\"%1$\"'
+  ${AndIf} $1 == "$INSTDIR\resources\textify.ico,0"
+    DeleteRegValue HKCU "Software\Classes\${CLASS}\DefaultIcon" ""
+    DeleteRegValue HKCU "Software\Classes\${CLASS}\shell\open\command" ""
+  ${EndIf}
+!macroend
+
 !macro customInstall
   WriteRegStr SHCTX "Software\Classes\Applications\Textify.exe" "FriendlyAppName" "Textify"
   WriteRegExpandStr SHCTX "Software\Classes\Applications\Textify.exe\DefaultIcon" "" "$INSTDIR\resources\textify.ico,0"
@@ -133,10 +169,16 @@ FunctionEnd
   WriteRegStr SHCTX "Software\Textify\Capabilities" "ApplicationIcon" "$INSTDIR\resources\textify.ico,0"
   WriteRegStr SHCTX "Software\Textify\Capabilities\FileAssociations" ".txt" "Textify.txt"
   WriteRegStr SHCTX "Software\RegisteredApplications" "Textify" "Software\Textify\Capabilities"
+  !insertmacro textifyRefreshUserAssociation "Applications\Textify.exe"
+  !insertmacro textifyRefreshUserAssociation "Textify.txt"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro customUnInstall
+  ${IfNot} ${isUpdated}
+    !insertmacro textifyRemoveUserAssociation "Applications\Textify.exe"
+    !insertmacro textifyRemoveUserAssociation "Textify.txt"
+  ${EndIf}
   DeleteRegKey SHCTX "Software\Classes\Applications\Textify.exe"
   DeleteRegValue SHCTX "Software\Classes\.txt\OpenWithProgids" "Textify.txt"
   DeleteRegKey SHCTX "Software\Classes\Textify.txt"
