@@ -1,0 +1,74 @@
+export type Encoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be' | 'cp949';
+export type Newline = '\n' | '\r\n' | '\r';
+export interface DocumentFile {
+  path: string;
+  name: string;
+  encoding: Encoding;
+  newline: Newline;
+  revision: string;
+}
+export interface OpenDocument {
+  file: DocumentFile;
+  text: string;
+}
+export interface Settings {
+  theme: 'light' | 'dark' | 'system';
+  uiFont: string;
+  editorFont: string;
+  exitMode: 'ask' | 'restore';
+  spellcheck: boolean;
+  preview: boolean;
+  lineNumbers: boolean;
+  markdownGutter: boolean;
+  indent: 'spaces' | 'tab';
+  indentWidth: number;
+  defaultFolder: string;
+  filenameTemplate: string;
+}
+export const defaultSettings: Settings = {
+  theme: 'dark', uiFont: '', editorFont: '',
+  exitMode: 'ask', spellcheck: false, preview: false, lineNumbers: true, markdownGutter: true,
+  indent: 'spaces', indentWidth: 4, defaultFolder: '', filenameTemplate: 'Untitled',
+};
+export interface TabSnapshot {
+  id: string;
+  file: DocumentFile | null;
+  savedText: string;
+  text: string;
+  anchor: number;
+  head: number;
+  scrollTop: number;
+  scrollLeft: number;
+}
+export interface Session {
+  active: string;
+  tabs: TabSnapshot[];
+}
+export type Command = 'new' | 'open' | 'save' | 'saveAs' | 'closeTab' | 'quit' | 'find'
+  | 'undo' | 'redo' | 'preview' | 'settings' | 'reloadCss' | 'editCss' | 'checkUpdate';
+export interface Preferences {
+  get(): Promise<{ settings: Settings; section: 'general' | 'css'; css: string }>;
+  defaultCss(): Promise<string>;
+  save(settings: Settings, css?: string): Promise<void>;
+  folder(current: string): Promise<string | undefined>;
+}
+export interface Desktop {
+  checkUpdate(): Promise<string | null>;
+  downloadUpdate(): Promise<void>;
+  onUpdate(handler: (version: string | null) => void): void;
+  menu(bottom: number): Promise<void>;
+  preferences(settings: Settings, section?: 'general' | 'css'): Promise<void>;
+  onZoom(handler: (percent: number) => void): void;
+  onPreferences(handler: (settings: Settings) => void): void;
+  start(): Promise<{ settings: Settings; session: Session | null; css: string }>;
+  open(): Promise<OpenDocument[]>;
+  save(request: { file: DocumentFile | null; text: string; saveAs: boolean; openPaths: string[]; settings: Settings }): Promise<DocumentFile | null>;
+  store(settings: Settings, session: Session | null): Promise<void>;
+  css(): Promise<string>;
+  finish(): Promise<void>;
+  onFiles(handler: (files: OpenDocument[]) => void): void;
+  onCommand(handler: (command: Command) => void): void;
+}
+declare global {
+  interface Window { textify: Desktop; preferences: Preferences }
+}

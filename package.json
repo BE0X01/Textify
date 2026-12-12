@@ -1,0 +1,78 @@
+{
+  "name": "textify",
+  "version": "0.2.8",
+  "private": true,
+  "productName": "Textify",
+  "description": "Windows용 마크다운 텍스트 에디터",
+  "author": "Textify",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs",
+    "start": "npm run build && electron .",
+    "package:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.8.1",
+    "@codemirror/lang-markdown": "^6.3.2",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/search": "^6.5.8",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.5",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/markdown": "1.4.3",
+    "@types/node": "^22.0.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.25.0",
+    "iconv-lite": "^0.7.0",
+    "typescript": "~5.9.3"
+  },
+  "build": {
+    "appId": "local.textify.editor",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*"
+    ],
+    "win": {
+      "signExecutable": false,
+      "icon": "Icon_320x320.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "installerLanguages": [
+        "ko_KR",
+        "en_US"
+      ],
+      "createDesktopShortcut": false,
+      "include": "windows/installer.nsh",
+      "installerIcon": "windows/setup.ico",
+      "uninstallerIcon": "windows/setup.ico",
+      "allowToChangeInstallationDirectory": true
+    },
+    "extraResources": [
+      {
+        "from": "windows/textify.ico",
+        "to": "textify.ico"
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "dist/THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      }
+    ]
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BE0X01/Textify.git"
+  }
+}
