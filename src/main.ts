@@ -1,59 +1,33 @@
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  Menu,
-  nativeTheme,
-} from "electron";
-import {
-  readFile,
-  writeFile,
-  rename,
-  unlink,
-  copyFile,
-  constants,
-} from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-import iconv from "iconv-lite";
-import { configureUpdates } from "./updates";
-import {
-  defaultSettings,
-  type Command,
-  type Desktop,
-  type Encoding,
-  type OpenDocument,
-  type Session,
-  type Settings,
-} from "./shared";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme } from 'electron';
+import { readFile, writeFile, rename, unlink, copyFile, constants } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import iconv from 'iconv-lite';
+import { configureUpdates } from './updates';
+import { minimumSize, restoreBounds, type WindowPlacement } from './window-placement';
+import { defaultSettings, type Command, type Desktop, type Encoding, type OpenDocument, type Session, type Settings } from './shared';
 
 let win: BrowserWindow;
 let ready = false;
 let zoom = 100;
 let preferencesWindow: BrowserWindow | null = null;
 let preferenceDraft: Settings;
-let preferenceSection: "general" | "css";
+let preferenceSection: 'general' | 'css';
 let savedSession: Session | null = null;
 let exiting = false;
-const pending = process.argv
-  .slice(app.isPackaged ? 1 : 2)
-  .filter((arg) => !arg.startsWith("-") && /\.(txt|md|markdown)$/i.test(arg))
-  .map((arg) => resolve(arg));
-const statePath = join(app.getPath("userData"), "workspace.json");
-const cssPath = join(app.getPath("userData"), "custom.css");
-const defaultCssPath = join(__dirname, "custom.css");
-const filters = [
-  { name: "텍스트 문서", extensions: ["txt"] },
-  { name: "Markdown", extensions: ["md", "markdown"] },
-];
-const revision = (bytes: Buffer) =>
-  createHash("sha256").update(bytes).digest("hex");
+const pending = process.argv.slice(app.isPackaged ? 1 : 2)
+  .filter(arg => !arg.startsWith('-') && /\.(txt|md|markdown)$/i.test(arg))
+  .map(arg => resolve(arg));
+const statePath = join(app.getPath('userData'), 'workspace.json');
+const cssPath = join(app.getPath('userData'), 'custom.css');
+const defaultCssPath = join(__dirname, 'custom.css');
+const filters = [{ name: '텍스트 문서', extensions: ['txt'] }, { name: 'Markdown', extensions: ['md','markdown'] }];
+const revision = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 async function atomicWrite(path: string, data: Buffer | string) {
-  const temp = path + "." + randomUUID() + ".tmp";
+  const temp = path + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temp, data, { flag: "wx", flush: true });
+    await writeFile(temp, data, { flag: 'wx', flush: true });
     await rename(temp, path);
   } finally {
     await unlink(temp).catch(() => {});
@@ -62,160 +36,99 @@ async function atomicWrite(path: string, data: Buffer | string) {
 
 async function readDocument(path: string): Promise<OpenDocument> {
   const bytes = await readFile(path);
-  let encoding: Encoding = "utf8";
-  const prefix = bytes.subarray(0, 3).toString("hex");
-  if (prefix.startsWith("fffe")) encoding = "utf16le";
-  else if (prefix.startsWith("feff")) encoding = "utf16be";
-  else if (prefix === "efbbbf") encoding = "utf8-bom";
+  let encoding: Encoding = 'utf8';
+  const prefix = bytes.subarray(0, 3).toString('hex');
+  if (prefix.startsWith('fffe')) encoding = 'utf16le';
+  else if (prefix.startsWith('feff')) encoding = 'utf16be';
+  else if (prefix === 'efbbbf') encoding = 'utf8-bom';
   else {
-    try {
-      new TextDecoder("utf8", { fatal: true }).decode(bytes);
-    } catch {
-      encoding = "cp949";
-    }
+    try { new TextDecoder('utf8', { fatal: true }).decode(bytes); }
+    catch { encoding = 'cp949'; }
   }
-  const text = iconv.decode(bytes, encoding === "utf8-bom" ? "utf8" : encoding);
-  if (
-    text.includes("\0") ||
-    (encoding === "cp949" && !iconv.encode(text, encoding).equals(bytes))
-  ) {
-    throw Error("지원하지 않는 파일 형식입니다.");
+  const text = iconv.decode(bytes, encoding === 'utf8-bom' ? 'utf8' : encoding);
+  if (text.includes('\0') || (encoding === 'cp949' && !iconv.encode(text, encoding).equals(bytes))) {
+    throw Error('지원하지 않는 파일 형식입니다.');
   }
-  const newline = text.match(/\r\n?|\n/)?.[0] as
-    OpenDocument["file"]["newline"] | undefined;
+  const newline = text.match(/\r\n?|\n/)?.[0] as OpenDocument['file']['newline'] | undefined;
   return {
-    file: {
-      path,
-      name: basename(path),
-      encoding,
-      newline: newline ?? "\r\n",
-      revision: revision(bytes),
-    },
-    text: text.replace(/\r\n?/g, "\n"),
+    file: { path, name: basename(path), encoding, newline: newline ?? '\n', revision: revision(bytes) },
+    text: text.replace(/\r\n?/g, '\n'),
   };
 }
 
 async function readAll(paths: string[]) {
   const files: OpenDocument[] = [];
   for (const path of paths) {
-    try {
-      files.push(await readDocument(path));
-    } catch (error) {
-      dialog.showErrorBox("열기 실패", path + "\n" + String(error));
-    }
+    try { files.push(await readDocument(path)); }
+    catch (error) { dialog.showErrorBox('열기 실패', path + '\n' + String(error)); }
   }
   return files;
 }
 
 function suggestedName(template: string) {
   const now = new Date();
-  const pad = (value: number, length = 2) =>
-    String(value).padStart(length, "0");
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0');
   const tokens: Record<string, string> = {
-    Y: pad(now.getFullYear(), 4),
-    M: pad(now.getMonth() + 1),
-    D: pad(now.getDate()),
-    h: pad(now.getHours()),
-    m: pad(now.getMinutes()),
-    s: pad(now.getSeconds()),
-    n: pad(now.getMilliseconds(), 3),
-    u: randomUUID(),
+    Y: pad(now.getFullYear(), 4), M: pad(now.getMonth() + 1), D: pad(now.getDate()),
+    h: pad(now.getHours()), m: pad(now.getMinutes()), s: pad(now.getSeconds()),
+    n: pad(now.getMilliseconds(), 3), u: randomUUID(),
   };
-  const name = template
-    .replace(/([YMDhmsnu])%/g, (_, token) => tokens[token])
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-    .trim()
-    .replace(/[. ]+$/, "");
-  const base = (name || "Untitled").replace(/\.txt$/i, "").slice(0, 180);
-  const reserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(
-    base,
-  );
-  return (reserved ? "_" : "") + (base || "Untitled") + ".txt";
+  const name = template.replace(/([YMDhmsnu])%/g, (_, token) => tokens[token])
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().replace(/[. ]+$/, '');
+  const base = (name || 'Untitled').replace(/\.txt$/i, '').slice(0, 180);
+  const reserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(base);
+  return (reserved ? '_' : '') + (base || 'Untitled') + '.txt';
 }
 
-async function save({
-  file,
-  text,
-  saveAs,
-  openPaths,
-  settings,
-}: Parameters<Desktop["save"]>[0]) {
+async function save({ file, text, newline, saveAs, openPaths, settings }: Parameters<Desktop['save']>[0]) {
   let path = file?.path;
   if (!path || saveAs) {
     const result = await dialog.showSaveDialog(win, {
-      defaultPath:
-        path ??
-        join(
-          settings.defaultFolder || app.getPath("documents"),
-          suggestedName(settings.filenameTemplate),
-        ),
-      filters,
-      title: "다른 이름으로 저장",
+      defaultPath: path ?? join(settings.defaultFolder || app.getPath('documents'), suggestedName(settings.filenameTemplate)), filters, title: '다른 이름으로 저장',
     });
     if (result.canceled || !result.filePath) return null;
     path = result.filePath;
   }
   const key = path.toLowerCase();
-  if (openPaths.some((other) => other.toLowerCase() === key))
-    throw Error("이미 다른 탭에서 열린 파일입니다.");
+  if (openPaths.some(other => other.toLowerCase() === key)) throw Error('이미 다른 탭에서 열린 파일입니다.');
   if (file && key === file.path.toLowerCase() && !saveAs) {
-    const current = await readFile(path).catch((error) => {
-      if (error.code !== "ENOENT") throw error;
+    const current = await readFile(path).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
       return null;
     });
     if (!current || revision(current) !== file.revision) {
       const result = await dialog.showMessageBox(win, {
-        message: basename(path) + " 파일이 외부에서 변경되거나 삭제되었습니다.",
-        buttons: ["취소", "덮어쓰기"],
-        cancelId: 0,
-        defaultId: 0,
+        message: basename(path) + ' 파일이 외부에서 변경되거나 삭제되었습니다.',
+        buttons: ['취소', '덮어쓰기'], cancelId: 0, defaultId: 0,
       });
       if (!result.response) return null;
     }
   }
-  const newline = file?.newline ?? "\r\n";
-  let encoding = file?.encoding ?? "utf8";
+  let encoding = file?.encoding ?? 'utf8';
   const content = text.replace(/\n/g, newline);
-  if (
-    encoding === "cp949" &&
-    iconv.decode(iconv.encode(content, encoding), encoding) !== content
-  ) {
+  if (encoding === 'cp949' && iconv.decode(iconv.encode(content, encoding), encoding) !== content) {
     const result = await dialog.showMessageBox(win, {
-      message: "CP949로 표현할 수 없는 문자가 있습니다. UTF-8로 저장할까요?",
-      buttons: ["UTF-8로 저장", "취소"],
-      cancelId: 1,
+      message: 'CP949로 표현할 수 없는 문자가 있습니다. UTF-8로 저장할까요?',
+      buttons: ['UTF-8로 저장', '취소'], cancelId: 1,
     });
     if (result.response) return null;
-    encoding = "utf8";
+    encoding = 'utf8';
   }
-  const bytes = iconv.encode(
-    content,
-    encoding === "utf8-bom" ? "utf8" : encoding,
-    {
-      addBOM: ["utf8-bom", "utf16le", "utf16be"].includes(encoding),
-    },
-  );
+  const bytes = iconv.encode(content, encoding === 'utf8-bom' ? 'utf8' : encoding,
+    { addBOM: ['utf8-bom','utf16le','utf16be'].includes(encoding) });
   await atomicWrite(path, bytes);
-  return {
-    path,
-    name: basename(path),
-    newline,
-    encoding,
-    revision: revision(bytes),
-  };
+  return { path, name: basename(path), newline, encoding, revision: revision(bytes) };
 }
 
 async function css() {
-  await copyFile(defaultCssPath, cssPath, constants.COPYFILE_EXCL).catch(
-    (error) => {
-      if (error.code !== "EEXIST") throw error;
-    },
-  );
-  return readFile(cssPath, "utf8");
+  await copyFile(defaultCssPath, cssPath, constants.COPYFILE_EXCL).catch(error => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  return readFile(cssPath, 'utf8');
 }
 
 function command(id: Command) {
-  if (ready) win.webContents.send("textify:command", id);
+  if (ready) win.webContents.send('textify:command', id);
 }
 function item(label: string, accelerator: string, id: Command) {
   return { label, accelerator, click: () => command(id) };
@@ -223,102 +136,54 @@ function item(label: string, accelerator: string, id: Command) {
 function setZoom(percent: number) {
   zoom = Math.max(50, Math.min(150, percent));
   win.webContents.setZoomFactor(zoom / 100);
-  if (ready) win.webContents.send("textify:zoom", zoom);
+  if (ready) win.webContents.send('textify:zoom', zoom);
 }
 
 function installMenu() {
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: "파일(&F)",
-        submenu: [
-          item("새 탭", "Ctrl+N", "new"),
-          item("열기…", "Ctrl+O", "open"),
-          item("저장", "Ctrl+S", "save"),
-          item("다른 이름으로 저장…", "Ctrl+Shift+S", "saveAs"),
-          { type: "separator" },
-          item("탭 닫기", "Ctrl+W", "closeTab"),
-          { label: "종료", click: () => win.close() },
-        ],
-      },
-      {
-        label: "편집(&E)",
-        submenu: [
-          item("실행 취소", "Ctrl+Z", "undo"),
-          item("다시 실행", "Ctrl+Y", "redo"),
-          { type: "separator" },
-          { role: "cut", label: "잘라내기" },
-          { role: "copy", label: "복사" },
-          { role: "paste", label: "붙여넣기" },
-          { role: "selectAll", label: "모두 선택" },
-          item("찾기 및 바꾸기", "Ctrl+F", "find"),
-        ],
-      },
-      {
-        label: "보기(&V)",
-        submenu: [
-          item("마크다운 미리보기 전환", "Ctrl+Shift+M", "preview"),
-          {
-            label: "확대",
-            accelerator: "Ctrl+Plus",
-            registerAccelerator: false,
-            click: () => setZoom(zoom + 10),
-          },
-          {
-            label: "축소",
-            accelerator: "Ctrl+-",
-            registerAccelerator: false,
-            click: () => setZoom(zoom - 10),
-          },
-          {
-            label: "기본 크기",
-            accelerator: "Ctrl+0",
-            registerAccelerator: false,
-            click: () => setZoom(100),
-          },
-        ],
-      },
-      {
-        label: "설정(&S)",
-        submenu: [
-          item("환경 설정…", "Ctrl+,", "settings"),
-          item("사용자 CSS 편집…", "Ctrl+Shift+E", "editCss"),
-          item("CSS 다시 적용", "F5", "reloadCss"),
-        ],
-      },
-      {
-        label: "도움말",
-        submenu: [
-          {
-            label: "업데이트 확인…",
-            click: () => command("checkUpdate"),
-          },
-        ],
-      },
-    ]),
-  );
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: '파일(&F)', submenu: [
+      item('새 탭','Ctrl+N','new'), item('열기…','Ctrl+O','open'),
+      item('저장','Ctrl+S','save'), item('다른 이름으로 저장…','Ctrl+Shift+S','saveAs'),
+      { type: 'separator' }, item('탭 닫기','Ctrl+W','closeTab'),
+      { label: '종료', click: () => win.close() },
+    ] },
+    { label: '편집(&E)', submenu: [
+      item('실행 취소','Ctrl+Z','undo'), item('다시 실행','Ctrl+Y','redo'),
+      { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' },
+      { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' },
+      item('찾기 및 바꾸기','Ctrl+F','find'),
+    ] },
+    { label: '보기(&V)', submenu: [
+      item('마크다운 미리보기 전환','Ctrl+Shift+M','preview'),
+      { label: '확대', accelerator: 'Ctrl+Plus', registerAccelerator: false, click: () => setZoom(zoom + 10) },
+      { label: '축소', accelerator: 'Ctrl+-', registerAccelerator: false, click: () => setZoom(zoom - 10) },
+      { label: '기본 크기', accelerator: 'Ctrl+0', registerAccelerator: false, click: () => setZoom(100) },
+    ] },
+    { label: '설정(&S)', submenu: [
+      item('환경 설정…','Ctrl+,','settings'), item('사용자 CSS 편집…','Ctrl+Shift+E','editCss'),
+      item('CSS 다시 적용','F5','reloadCss'),
+    ] },
+    { label: '도움말', submenu: [{ label: '업데이트 확인…', click: () => command('checkUpdate') }] },
+  ]));
 }
 
 async function deliverFiles() {
   if (!ready || !pending.length) return;
   const files = await readAll(pending.splice(0));
-  if (!win.isDestroyed()) win.webContents.send("textify:files", files);
+  if (!win.isDestroyed()) win.webContents.send('textify:files', files);
 }
 
 function windowControls() {
   return nativeTheme.shouldUseDarkColors
-    ? { color: "#191b1f", symbolColor: "#e2e5ea", height: 36 }
-    : { color: "#f1f3f7", symbolColor: "#202630", height: 36 };
+    ? { color: '#191b1f', symbolColor: '#e2e5ea', height: 36 }
+    : { color: '#f1f3f7', symbolColor: '#202630', height: 36 };
 }
 
 function windowBackground() {
-  return nativeTheme.shouldUseDarkColors ? "#202327" : "#fbfcfe";
+  return nativeTheme.shouldUseDarkColors ? '#202327' : '#fbfcfe';
 }
 
-async function showPreferences(
-  settings: Settings,
-  section: "general" | "css" = "general",
-) {
+async function showPreferences(settings: Settings, section: 'general' | 'css' = 'general') {
   if (preferencesWindow) {
     preferencesWindow.focus();
     return;
@@ -326,90 +191,65 @@ async function showPreferences(
   preferenceDraft = settings;
   preferenceSection = section;
   const child = new BrowserWindow({
-    parent: win,
-    modal: true,
-    width: 720,
-    height: 550,
-    minWidth: 510,
-    minHeight: 380,
-    icon: join(__dirname, "Icon_320x320.png"),
-    title: "환경 설정 — Textify",
-    backgroundColor: windowBackground(),
-    webPreferences: {
-      preload: join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      sandbox: true,
-    },
+    parent: win, modal: true, width: 720, height: 550, minWidth: 510, minHeight: 380,
+    icon: join(__dirname, 'Icon_320x320.png'),
+    title: '환경 설정 — Textify', backgroundColor: windowBackground(),
+    webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
   });
   preferencesWindow = child;
   child.setMenu(null);
-  child.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  child.webContents.on("will-navigate", (event) => event.preventDefault());
-  child.on("closed", () => {
-    preferencesWindow = null;
-  });
-  try {
-    await child.loadFile(join(__dirname, "settings.html"));
-  } catch (error) {
-    child.close();
-    throw error;
-  }
+  child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  child.webContents.on('will-navigate', event => event.preventDefault());
+  child.on('closed', () => { preferencesWindow = null; });
+  try { await child.loadFile(join(__dirname, 'settings.html')); }
+  catch (error) { child.close(); throw error; }
 }
+function currentWindowPlacement(): WindowPlacement {
+    return { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
+}
+
 async function launch() {
-  const raw = await readFile(statePath, "utf8").catch((error) => {
-    if (error.code !== "ENOENT") throw error;
-    return "{}";
+  const raw = await readFile(statePath,'utf8').catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return '{}';
   });
   const state = JSON.parse(raw);
   const settings = { ...defaultSettings, ...state.settings } as Settings;
   nativeTheme.themeSource = settings.theme;
+  const placement: WindowPlacement | undefined = state.windowPlacement;
 
   win = new BrowserWindow({
-    icon: join(__dirname, "Icon_320x320.png"),
-    titleBarStyle: "hidden",
-    titleBarOverlay: windowControls(),
-    width: 980,
-    height: 700,
-    minWidth: 500,
-    minHeight: 320,
-    backgroundColor: windowBackground(),
-    webPreferences: {
-      preload: join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
+    icon: join(__dirname, 'Icon_320x320.png'),
+    titleBarStyle: 'hidden', titleBarOverlay: windowControls(),
+    width: 980, height: 700, ...minimumSize, ...restoreBounds(placement), backgroundColor: windowBackground(),
+    webPreferences: { preload: join(__dirname,'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
+  if (placement?.maximized === true) win.maximize();
   installMenu();
   win.setMenuBarVisibility(false);
   const updates = configureUpdates(win);
-  ipcMain.handle("textify:check-update", () => updates.checkVersion());
-  ipcMain.handle("textify:download-update", () => updates.download());
+  ipcMain.handle('textify:check-update', () => updates.checkVersion());
+  ipcMain.handle('textify:download-update', () => updates.download());
   const updateWindowTheme = () => {
     win.setTitleBarOverlay(windowControls());
     win.setBackgroundColor(windowBackground());
   };
-  nativeTheme.on("updated", updateWindowTheme);
-  win.once("closed", () => nativeTheme.off("updated", updateWindowTheme));
-  win.webContents.on("before-input-event", (event, input) => {
-    if (input.key === "Alt" && !input.control && !input.meta) {
+  nativeTheme.on('updated', updateWindowTheme);
+  win.once('closed', () => nativeTheme.off('updated', updateWindowTheme));
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'Alt' && !input.control && !input.meta) {
       event.preventDefault();
       return;
     }
-    if (input.type !== "keyDown" || !input.control || input.alt || input.meta)
-      return;
-    const step = ["+", "="].includes(input.key)
-      ? 10
-      : input.key === "-"
-        ? -10
-        : null;
-    if (step === null && input.key !== "0") return;
+    if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
+    const step = ['+', '='].includes(input.key) ? 10 : input.key === '-' ? -10 : null;
+    if (step === null && input.key !== '0') return;
     event.preventDefault();
     setZoom(step === null ? 100 : zoom + step);
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", (event) => event.preventDefault());
-  win.on("close", (event) => {
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.on('close', event => {
     if (preferencesWindow && !exiting) {
       event.preventDefault();
       preferencesWindow.focus();
@@ -417,24 +257,26 @@ async function launch() {
     }
     if (ready && !exiting) {
       event.preventDefault();
-      command("quit");
+      command('quit');
     }
   });
-  ipcMain.handle("textify:start", async () => {
+  ipcMain.handle('textify:start', async () => {
     const session: Session | undefined = state.session;
     savedSession = session ?? null;
     for (const tab of session?.tabs ?? []) {
-      if (!tab.file || tab.text !== tab.savedText) continue;
+      if (!tab.file || tab.text !== tab.savedText || (tab.newline ?? tab.file.newline) !== tab.file.newline) continue;
       try {
         const disk = await readDocument(tab.file.path);
         tab.file = disk.file;
+        tab.newline = disk.file.newline;
         tab.text = tab.savedText = disk.text;
         tab.anchor = Math.min(tab.anchor, disk.text.length);
         tab.head = Math.min(tab.head, disk.text.length);
       } catch {
         // Keep the snapshot as an unsaved draft if its source is unavailable.
+        tab.newline = tab.file?.newline ?? '\n';
         tab.file = null;
-        tab.savedText = "";
+        tab.savedText = '';
       }
     }
     ready = true;
@@ -442,76 +284,55 @@ async function launch() {
     void deliverFiles();
     return { settings, session: state.session, css: await css() };
   });
-  ipcMain.handle("textify:menu", (event, bottom: number) => {
+  ipcMain.handle('textify:menu', (event, bottom: number) => {
     if (event.sender !== win.webContents || !Number.isFinite(bottom)) return;
     const y = Math.max(0, Math.round(bottom * win.webContents.getZoomFactor()));
     Menu.getApplicationMenu()?.popup({ window: win, x: 0, y });
   });
-  ipcMain.handle("textify:preferences", (_, settings, section) =>
-    showPreferences(settings, section),
-  );
-  ipcMain.handle("preferences:get", async () => ({
-    settings: preferenceDraft,
-    section: preferenceSection,
-    css: await css(),
+  ipcMain.handle('textify:preferences', (_, settings, section) => showPreferences(settings, section));
+  ipcMain.handle('preferences:get', async () => ({
+    settings: preferenceDraft, section: preferenceSection, css: await css(),
   }));
-  ipcMain.handle("preferences:default-css", (event) => {
-    if (event.sender !== preferencesWindow?.webContents)
-      throw Error("환경 설정 창에서만 사용할 수 있습니다.");
-    return readFile(defaultCssPath, "utf8");
+  ipcMain.handle('preferences:default-css', event => {
+    if (event.sender !== preferencesWindow?.webContents) throw Error('환경 설정 창에서만 사용할 수 있습니다.');
+    return readFile(defaultCssPath, 'utf8');
   });
-  ipcMain.handle("preferences:folder", async (_, current: string) => {
+  ipcMain.handle('preferences:folder', async (_, current: string) => {
     if (!preferencesWindow) return undefined;
     const result = await dialog.showOpenDialog(preferencesWindow, {
-      defaultPath: current || app.getPath("documents"),
-      properties: ["openDirectory"],
+      defaultPath: current || app.getPath('documents'), properties: ['openDirectory'],
     });
     return result.filePaths[0];
   });
-  ipcMain.handle(
-    "preferences:save",
-    async (event, settings: Settings, updatedCss?: string) => {
-      const child = preferencesWindow;
-      if (!child || event.sender !== child.webContents) return;
-      if (typeof updatedCss === "string")
-        await atomicWrite(cssPath, updatedCss);
-      await atomicWrite(
-        statePath,
-        JSON.stringify({ settings, session: savedSession }),
-      );
-      nativeTheme.themeSource = settings.theme;
-      win.webContents.send("textify:preferences-saved", settings);
-      if (!child.isDestroyed()) child.close();
-    },
-  );
-  ipcMain.handle("textify:open", async () => {
-    const result = await dialog.showOpenDialog(win, {
-      filters: [
-        {
-          name: "텍스트 및 마크다운",
-          extensions: ["txt", "md", "markdown"],
-        },
-        ...filters,
-      ],
-      properties: ["openFile", "multiSelections"],
-    });
+  ipcMain.handle('preferences:save', async (event, settings: Settings, updatedCss?: string) => {
+    const child = preferencesWindow;
+    if (!child || event.sender !== child.webContents) return;
+    if (typeof updatedCss === 'string') await atomicWrite(cssPath, updatedCss);
+    await atomicWrite(statePath, JSON.stringify({ settings, session: savedSession, windowPlacement: currentWindowPlacement() }));
+    nativeTheme.themeSource = settings.theme;
+    win.webContents.send('textify:preferences-saved', settings);
+    if (!child.isDestroyed()) child.close();
+  });
+  ipcMain.handle('textify:open', async () => {
+    const result = await dialog.showOpenDialog(win, { filters: [
+      { name: '텍스트 및 마크다운', extensions: ['txt','md','markdown'] }, ...filters,
+    ], properties: ['openFile','multiSelections'] });
     return readAll(result.filePaths);
   });
-  ipcMain.handle("textify:save", (_, request) => save(request));
-  ipcMain.handle("textify:store", (_, settings, session) =>
-    atomicWrite(statePath, JSON.stringify({ settings, session })),
-  );
-  ipcMain.handle("textify:css", () => css());
-  ipcMain.handle("textify:finish", () => {
+  ipcMain.handle('textify:save', (_, request) => save(request));
+  ipcMain.handle('textify:store', (_, settings, session) =>
+    atomicWrite(statePath, JSON.stringify({ settings, session, windowPlacement: currentWindowPlacement() })));
+  ipcMain.handle('textify:css', () => css());
+  ipcMain.handle('textify:finish', () => {
     exiting = true;
     win.close();
   });
-  await win.loadFile(join(__dirname, "index.html"));
+  await win.loadFile(join(__dirname,'index.html'));
 }
 
 if (!app.requestSingleInstanceLock({ paths: pending })) app.quit();
 else {
-  app.on("second-instance", (_, _argv, _cwd, data) => {
+  app.on('second-instance', (_, _argv, _cwd, data) => {
     const paths = (data as { paths?: string[] }).paths ?? [];
     pending.push(...paths);
     if (!win || win.isDestroyed()) return;
@@ -519,12 +340,9 @@ else {
     win.focus();
     void deliverFiles();
   });
-  app.setAppUserModelId("local.textify.editor");
-  app
-    .whenReady()
-    .then(launch)
-    .catch((error) => {
-      dialog.showErrorBox("Textify", String(error));
-      app.quit();
-    });
+  app.setAppUserModelId('local.textify.editor');
+  app.whenReady().then(launch).catch(error => {
+    dialog.showErrorBox('Textify', String(error));
+    app.quit();
+  });
 }

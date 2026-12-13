@@ -1,92 +1,54 @@
 <!doctype html>
 <html lang="ko">
-  <head>
-    <meta charset="utf-8" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self' data:"
-    />
-    <title>Textify</title>
-    <link rel="stylesheet" href="style.css" />
-    <style id="custom"></style>
-    <script src="renderer.js" defer></script>
-  </head>
-  <body>
-    <header>
-      <div id="title-tools">
-        <button
-          id="menu-button"
-          title="메뉴"
-          aria-label="메뉴"
-          aria-haspopup="menu"
-        ></button>
-        <nav id="tabs" aria-label="열린 문서"></nav>
-        <button id="add" title="새 탭 (Ctrl+N)" aria-label="새 탭">+</button>
-      </div>
-    </header>
-    <main>
-      <section id="editor"></section>
-    </main>
-    <footer>
-      <span id="document-path"></span>
-      <div id="status-overflow">
-        <div id="status-items">
-          <span id="count"></span><span id="lines"></span
-          ><span id="position"></span>
-          <span id="zoom" title="확대 비율">100%</span>
-          <span id="newline" title="줄바꿈 형식">Windows (CRLF)</span>
-          <span id="encoding" title="문서 인코딩">UTF-8</span>
-          <button
-            id="indent-button"
-            popovertarget="indent-panel"
-            title="들여쓰기 방식과 너비"
-          >
-            공백 4
-          </button>
-          <button
-            id="get-update"
-            hidden
-            title="GitHub에서 새 버전 설치 파일 다운로드"
-          ></button>
-          <button
-            id="toggle"
-            title="마크다운 미리보기 전환 (Ctrl+Shift+M)"
-            aria-pressed="false"
-          >
-            미리보기
-          </button>
-          <button id="options" title="환경 설정 (Ctrl+,)">설정</button>
-        </div>
-      </div>
-    </footer>
-    <dialog
-      id="close-dialog"
-      aria-labelledby="close-heading"
-      aria-describedby="close-message"
-    >
-      <form method="dialog">
-        <h2 id="close-heading">변경 사항을 저장할까요?</h2>
-        <p id="close-message"></p>
-        <div class="close-actions">
-          <button value="cancel" autofocus>취소</button>
-          <button value="discard">저장 안 함</button>
-          <button value="save" class="primary">저장</button>
-        </div>
-      </form>
-    </dialog>
-    <div id="indent-panel" popover>
-      <label
-        >들여쓰기
-        <select id="indent-mode">
-          <option value="spaces">공백</option>
-          <option value="tab">탭 문자</option>
-        </select></label
-      >
-      <label
-        >너비
-        <select id="indent-width"></select
-      ></label>
-      <button id="indent-apply">적용</button>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self' data:">
+  <title>Textify</title>
+  <link rel="stylesheet" href="style.css">
+  <style id="custom"></style>
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <header>
+    <div id="title-tools">
+      <button id="menu-button" title="메뉴" aria-label="메뉴" aria-haspopup="menu"></button>
+      <nav id="tabs" aria-label="열린 문서"></nav>
+      <button id="add" title="새 탭 (Ctrl+N)" aria-label="새 탭">+</button>
     </div>
-  </body>
+  </header>
+  <main>
+    <section id="editor"></section>
+  </main>
+  <footer>
+    <span id="document-path"></span>
+    <div id="status-overflow">
+      <div id="status-items">
+        <span id="count"></span><span id="lines"></span><span id="position"></span>
+        <span id="zoom" title="확대 비율">100%</span>
+        <button id="newline" title="줄바꿈 형식 전환">Unix (LF)</button>
+        <span id="encoding" title="문서 인코딩">UTF-8</span>
+        <button id="indent-button" popovertarget="indent-panel" title="들여쓰기 방식과 너비">공백 4</button>
+        <button id="get-update" hidden title="GitHub에서 새 버전 설치 파일 다운로드"></button>
+        <button id="toggle" title="마크다운 미리보기 전환 (Ctrl+Shift+M)" aria-pressed="false">미리보기</button>
+        <button id="options" title="환경 설정 (Ctrl+,)">설정</button>
+      </div>
+    </div>
+  </footer>
+  <dialog id="close-dialog" aria-labelledby="close-heading" aria-describedby="close-message">
+    <form method="dialog">
+      <h2 id="close-heading">변경 사항을 저장할까요?</h2>
+      <p id="close-message"></p>
+      <div class="close-actions">
+        <button value="cancel" autofocus>취소</button>
+        <button value="discard">저장 안 함</button>
+        <button value="save" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="indent-panel" popover>
+    <label>들여쓰기 <select id="indent-mode"><option value="spaces">공백</option><option value="tab">탭 문자</option></select></label>
+    <label>너비 <select id="indent-width"></select></label>
+    <button id="indent-apply">적용</button>
+  </div>
+</body>
 </html>
