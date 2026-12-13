@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
     />
     <title>환경 설정 — Textify</title>
     <link rel="stylesheet" href="style.css" />
@@ -76,7 +76,7 @@
         </section>
         <section id="css" hidden>
           <div class="css-heading">
-            <h1><label for="css-source">사용자 CSS</label></h1>
+            <h1>사용자 CSS</h1>
             <button
               type="button"
               id="reset-css"
@@ -88,13 +88,7 @@
           <p>
             사용자 CSS는 본문 영역에 적용됩니다. 저장 및 닫기를 눌러 적용하세요.
           </p>
-          <textarea
-            id="css-source"
-            spellcheck="false"
-            autocapitalize="off"
-            autocomplete="off"
-            wrap="off"
-          ></textarea>
+          <div id="css-source"></div>
         </section>
         <section id="files" hidden>
           <h1>파일 관리</h1>
@@ -112,6 +106,7 @@
           </p>
           <label for="template">새 문서 기본 파일명</label>
           <input id="template" maxlength="180" placeholder="Untitled" />
+          <p>파일명 예시 <output id="filename-example" for="template"></output></p>
           <p>
             확장자는 .txt가 붙습니다. 날짜 형식 예시
             <code>Y%M%D%_h%m%s%</code>
@@ -119,7 +114,7 @@
           <p>
             <code>Y%</code> 연도 · <code>M%</code> 월 · <code>D%</code> 일 ·
             <code>h%</code> 시 · <code>m%</code> 분 · <code>s%</code> 초 ·
-            <code>n%</code> 밀리초 · <code>u%</code> UUID
+            <code>n%</code> 초의 소수 부분 두 자리
           </p>
         </section>
         <section id="shortcuts" hidden>

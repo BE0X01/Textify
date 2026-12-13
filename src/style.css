@@ -609,15 +609,36 @@ select:hover,
   flex: 1;
   min-height: 190px;
   width: 100%;
-  resize: none;
+  min-width: 0;
+  overflow: hidden;
   background: var(--chrome);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 5px;
-  padding: 12px;
   font:
     13px/1.55 Consolas,
     monospace;
   tab-size: 2;
   caret-color: var(--accent);
 }
+.preferences #css-source .cm-editor { height: 100%; }
+.preferences #css-source .cm-scroller { font: inherit; overflow-x: hidden; overflow-y: auto; }
+.preferences #css-source .cm-content { padding: 10px 8px; overflow-wrap: anywhere; caret-color: var(--accent); }
+.preferences #css-source .cm-editor.cm-focused { outline: none; }
+.preferences #css-source .css-color-chip {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    width: 1em;
+    height: 1em;
+    margin-inline: 0.25em;
+    padding: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.preferences #css-source .css-color-chip::-webkit-color-swatch-wrapper { padding: 0; }
+.preferences #css-source .css-color-chip::-webkit-color-swatch {
+    border: 1px solid var(--control-border);
+    border-radius: 3px;
+}
+.preferences #filename-example { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }

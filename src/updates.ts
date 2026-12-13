@@ -1,4 +1,5 @@
 import { app, net, shell, type BrowserWindow } from "electron";
+import type { UpdateStatus } from "./shared";
 
 const releaseRoot = "https://github.com/BE0X01/Textify/releases";
 const latestEndpoint =
@@ -12,17 +13,7 @@ type Release = {
 };
 type Update = { version: string; download: string };
 
-export function availableUpdate(
-  release: Release,
-  current: string,
-): Update | undefined {
-  const matched = release.tag_name?.match(versionFormat);
-  const installed = current.match(versionFormat);
-  if (!matched || !installed || release.draft || release.prerelease) return;
-  const order = [1, 2, 3].map(
-    (index) => Number(matched[index]) - Number(installed[index]),
-  );
-  if ((order.find((value) => value !== 0) ?? 0) <= 0) return;
+function findInstaller(release: Release, matched: RegExpMatchArray): Update | undefined {
   const version = matched.slice(1).join(".");
   const names = [
     "Textify-Setup-" + version + ".exe",
@@ -45,9 +36,17 @@ export function availableUpdate(
   };
 }
 
+function compareVersion(latest: RegExpMatchArray, current: RegExpMatchArray) {
+    for (const index of [1, 2, 3]) {
+        const difference = Number(latest[index]) - Number(current[index]);
+        if (difference !== 0) return Math.sign(difference);
+    }
+    return 0;
+}
+
 export function configureUpdates(win: BrowserWindow) {
   let update: Update | undefined;
-  let inFlight: Promise<Update | undefined> | undefined;
+  let inFlight: Promise<UpdateStatus> | undefined;
 
   function check() {
     inFlight ??= (async () => {
@@ -61,13 +60,23 @@ export function configureUpdates(win: BrowserWindow) {
             response.status +
             ")",
         );
-      update = availableUpdate(
-        (await response.json()) as Release,
-        app.getVersion(),
-      );
+      const release = (await response.json()) as Release;
+      const current = app.getVersion();
+      const currentVersion = current.match(versionFormat);
+      const latestVersion = release.tag_name?.match(versionFormat);
+      if (!currentVersion || !latestVersion || release.draft || release.prerelease) {
+        throw Error("GitHub 릴리스에서 버전 정보를 확인할 수 없습니다.");
+      }
+      const comparison = compareVersion(latestVersion, currentVersion);
+      update = comparison > 0 ? findInstaller(release, latestVersion) : undefined;
       if (!win.isDestroyed())
         win.webContents.send("textify:update", update?.version ?? null);
-      return update;
+      return {
+        current,
+        latest: latestVersion.slice(1).join("."),
+        comparison,
+        canDownload: !!update,
+      };
     })().finally(() => {
       inFlight = undefined;
     });
@@ -89,9 +98,7 @@ export function configureUpdates(win: BrowserWindow) {
       initial = setTimeout(checkInBackground, 4000);
       interval = setInterval(checkInBackground, 6 * 60 * 60 * 1000);
     },
-    async checkVersion() {
-      return (await check())?.version ?? null;
-    },
+    checkVersion: check,
     download() {
       return update ? shell.openExternal(update.download) : Promise.resolve();
     },

@@ -1,5 +1,7 @@
 import { applyFonts } from "./appearance";
 import type { Settings } from "./shared";
+import { createCssEditor } from "./css-editor";
+import { suggestedName } from "./filename-template";
 
 const form = document.querySelector("form")!;
 const input = (id: string) =>
@@ -13,7 +15,9 @@ const editorFont = input("editor-font");
 const folder = input("folder");
 const template = input("template");
 const save = button("save");
-const cssSource = document.querySelector<HTMLTextAreaElement>("#css-source")!;
+const cssSource = document.getElementById("css-source")!;
+const filenameExample = document.getElementById("filename-example")!;
+let cssEditor: ReturnType<typeof createCssEditor> | undefined;
 let initialCss = "";
 const error = document.getElementById("error")!;
 const categories =
@@ -26,8 +30,8 @@ const initial = window.preferences.get();
 save.disabled = true;
 initial
   .then(({ settings, section, css }) => {
-    cssSource.value = css;
-    initialCss = cssSource.value;
+    cssEditor = createCssEditor(cssSource, css);
+    initialCss = cssEditor.state.doc.toString();
     selectSection(section);
     applyFonts(settings);
     theme.value = settings.theme;
@@ -40,9 +44,15 @@ initial
     input("spellcheck").checked = settings.spellcheck;
     folder.value = settings.defaultFolder;
     template.value = settings.filenameTemplate;
+    updateFilenameExample();
     save.disabled = false;
   })
   .catch(showError);
+function updateFilenameExample() {
+    filenameExample.textContent = suggestedName(template.value.trim());
+}
+template.addEventListener("input", updateFilenameExample);
+
 function selectSection(section: string) {
   for (const item of categories) {
     const selected = item.dataset.section === section;
@@ -50,14 +60,17 @@ function selectSection(section: string) {
     else item.removeAttribute("aria-current");
     document.getElementById(item.dataset.section!)!.hidden = !selected;
   }
+  if (section === "css") cssEditor?.requestMeasure();
 }
 for (const category of categories) {
   category.onclick = () => selectSection(category.dataset.section!);
 }
 button("reset-css").onclick = async () => {
   try {
-    cssSource.value = await window.preferences.defaultCss();
-    cssSource.focus();
+    const source = await window.preferences.defaultCss();
+    if (!cssEditor) return;
+    cssEditor.dispatch({ changes: { from: 0, to: cssEditor.state.doc.length, insert: source } });
+    cssEditor.focus();
   } catch (caught) {
     showError(caught);
   }
@@ -84,6 +97,7 @@ form.onsubmit = async (event) => {
   event.preventDefault();
   save.disabled = true;
   try {
+    const source = cssEditor?.state.doc.toString() ?? initialCss;
     await window.preferences.save(
       {
         ...(await initial).settings,
@@ -98,7 +112,7 @@ form.onsubmit = async (event) => {
         defaultFolder: folder.value,
         filenameTemplate: template.value.trim() || "Untitled",
       },
-      cssSource.value === initialCss ? undefined : cssSource.value,
+      source === initialCss ? undefined : source,
     );
   } catch (caught) {
     showError(caught);

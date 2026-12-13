@@ -18,7 +18,8 @@ import { basename, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import iconv from "iconv-lite";
 import { configureUpdates } from "./updates";
-import { minimumSize, restoreBounds, type WindowPlacement } from "./window-placement";
+import { suggestedName } from "./filename-template";
+import { minimumSize, preferencesBounds, restoreBounds, type WindowPlacement } from "./window-placement";
 import {
   defaultSettings,
   type Command,
@@ -106,32 +107,6 @@ async function readAll(paths: string[]) {
     }
   }
   return files;
-}
-
-function suggestedName(template: string) {
-  const now = new Date();
-  const pad = (value: number, length = 2) =>
-    String(value).padStart(length, "0");
-  const tokens: Record<string, string> = {
-    Y: pad(now.getFullYear(), 4),
-    M: pad(now.getMonth() + 1),
-    D: pad(now.getDate()),
-    h: pad(now.getHours()),
-    m: pad(now.getMinutes()),
-    s: pad(now.getSeconds()),
-    n: pad(now.getMilliseconds(), 3),
-    u: randomUUID(),
-  };
-  const name = template
-    .replace(/([YMDhmsnu])%/g, (_, token) => tokens[token])
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-    .trim()
-    .replace(/[. ]+$/, "");
-  const base = (name || "Untitled").replace(/\.txt$/i, "").slice(0, 180);
-  const reserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(
-    base,
-  );
-  return (reserved ? "_" : "") + (base || "Untitled") + ".txt";
 }
 
 async function save({
@@ -329,8 +304,7 @@ async function showPreferences(
   const child = new BrowserWindow({
     parent: win,
     modal: true,
-    width: 720,
-    height: 550,
+    ...preferencesBounds(win.getBounds()),
     minWidth: 510,
     minHeight: 380,
     icon: join(__dirname, "Icon_320x320.png"),

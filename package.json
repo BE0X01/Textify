@@ -1,6 +1,6 @@
 {
   "name": "textify",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "private": true,
   "productName": "Textify",
   "description": "Windows용 마크다운 텍스트 에디터",
@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@codemirror/commands": "^6.8.1",
+    "@codemirror/lang-css": "6.3.1",
     "@codemirror/lang-markdown": "^6.3.2",
     "@codemirror/language": "^6.11.0",
     "@codemirror/search": "^6.5.8",

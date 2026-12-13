@@ -79,8 +79,14 @@ export interface Preferences {
   save(settings: Settings, css?: string): Promise<void>;
   folder(current: string): Promise<string | undefined>;
 }
+export interface UpdateStatus {
+    current: string;
+    latest: string;
+    comparison: number;
+    canDownload: boolean;
+}
 export interface Desktop {
-  checkUpdate(): Promise<string | null>;
+  checkUpdate(): Promise<UpdateStatus>;
   downloadUpdate(): Promise<void>;
   onUpdate(handler: (version: string | null) => void): void;
   menu(bottom: number): Promise<void>;

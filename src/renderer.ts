@@ -486,17 +486,18 @@ async function run(id: Command) {
       await api.preferences(settings);
       break;
     case "checkUpdate": {
-      const version = await api.checkUpdate();
-      if (
-        version &&
-        confirm(
-          "Textify " +
-            version +
-            " 업데이트가 있습니다. 설치 파일을 다운로드할까요?",
-        )
-      ) {
-        await api.downloadUpdate();
-      } else if (!version) alert("현재 최신 버전을 사용 중입니다.");
+      const { current, latest, comparison, canDownload } = await api.checkUpdate();
+      const versions = "현재 버전 " + current + "\n최신 버전 " + latest + "\n\n";
+      if (canDownload) {
+        if (confirm(versions + "새 버전의 설치 파일을 다운로드할까요?")) {
+          await api.downloadUpdate();
+        }
+      } else {
+        const message = comparison > 0 ? "새 버전의 설치 파일이 아직 없습니다."
+          : comparison < 0 ? "현재 버전이 공개된 최신 버전보다 높습니다."
+          : "현재 최신 버전을 사용 중입니다.";
+        alert(versions + message);
+      }
       break;
     }
     case "editCss":
