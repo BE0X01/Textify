@@ -18,27 +18,47 @@ Textify는 **Markdown을 본문에서 바로 미리 볼 수 있는 Windows 텍�
 | **사용자 CSS** | `Ctrl+Shift+E`로 앱 안의 CSS 편집기를 엽니다. 본문 영역의 색상, 글꼴, 줄 간격과 여백을 바꿀 수 있고, 색상 코드 옆의 칩을 누르면 색상 선택기가 열립니다. |
 | **종료 동작과 키 입력 소리** | 종료할 때 저장 여부를 묻거나 열린 탭과 미저장 내용을 다음 실행에 복원하도록 설정합니다. 키 입력 소리는 선택 사항이며 볼륨은 0~150%로 조절할 수 있습니다. |
 
-<details>
-<summary>같은 문서를 라이트 테마에서 원문으로 보기</summary>
+## 라이트 테마에서 원문 보기
 
 ![라이트 테마에서 Markdown 기호가 보이는 같은 작업 메모](docs/screenshots/editor-source-light.png)
-
-</details>
 
 ## 환경설정
 
 **☰ → 설정 → 환경 설정** 또는 `Ctrl+,`로 엽니다. 일반 탭에서 키 입력 소리와 종료 동작을 설정하고, 변경 사항은 **저장 및 닫기**로 적용합니다.
 
+### 일반
+
 ![Textify 환경설정 일반 탭의 키 입력 소리, 볼륨 및 종료 동작](docs/screenshots/preferences-general.png)
 
-<details>
-<summary>모양 설정과 사용자 CSS 편집기 보기</summary>
+### 모양
 
 ![테마, 프로그램·편집기 글꼴, 줄 번호와 Markdown 표시를 선택하는 모양 설정](docs/screenshots/preferences-appearance.png)
 
+### 사용자 CSS
+
 ![줄바꿈과 색상 칩을 지원하는 사용자 CSS 편집기](docs/screenshots/preferences-custom-css.png)
 
-</details>
+## 사용자 CSS 테마 예시
+
+같은 문서에 배경색, 강조색, 글꼴과 여백을 다르게 적용했습니다. **환경설정 → 모양**에서 프로그램 테마와 글꼴을 고르고, **사용자 CSS**에서 본문 색상과 레이아웃을 조정할 수 있습니다.
+
+### 종이빛 세피아
+
+따뜻한 종이색에 영문은 Georgia, 한글은 바탕을 사용했습니다. 줄 번호와 Markdown 표시를 숨기고 본문 폭을 좁혔습니다.
+
+![세피아 배경, 바탕과 Georgia 글꼴, 가운데로 모인 본문](docs/screenshots/theme-paper-sepia.png)
+
+### 미드나이트 블루
+
+짙은 남색 바탕에 하늘색 강조색을 사용했습니다. 영문과 숫자는 Cascadia Mono로 표시하고, 줄 번호와 Markdown 표시를 모두 켰습니다.
+
+![짙은 남색 배경, Cascadia Mono 글꼴, 줄 번호와 Markdown 표시](docs/screenshots/theme-midnight-blue.png)
+
+### 포레스트 그린
+
+옅은 녹색 배경과 짙은 초록색 제목에 맑은 고딕을 적용했습니다. 줄 번호를 남기고 본문에 넉넉한 여백을 두었습니다.
+
+![옅은 녹색 배경, 맑은 고딕 글꼴, 줄 번호가 표시된 본문](docs/screenshots/theme-forest-green.png)
 
 ## 설치와 업데이트
 
