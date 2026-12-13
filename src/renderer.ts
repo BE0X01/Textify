@@ -38,7 +38,7 @@ import {
 
 import { applyFonts } from "./appearance";
 import { editorCss } from "./scoped-css";
-import { playTypingSound, typingSounds } from "./typing-sound";
+import { bindTypingSounds, playTypingSound } from "./typing-sound";
 
 const api = window.textify;
 const element = (id: string) => document.getElementById(id)!;
@@ -149,7 +149,6 @@ function exitEmptyQuote(view: EditorView) {
 }
 
 const extensions = [
-  typingSounds(() => settings.typingSound ? settings.typingVolume : 0),
   Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
   history(),
   highlightActiveLine(),
@@ -348,9 +347,10 @@ function activate(tab: Tab) {
   if (!tabs.includes(tab)) return;
   if (view) captureScroll();
   active = tab;
-  if (!view)
+  if (!view) {
     view = new EditorView({ parent: element("editor"), state: tab.state });
-  else view.setState(tab.state);
+    bindTypingSounds(view, () => settings.typingSound ? settings.typingVolume : 0);
+  } else view.setState(tab.state);
   view.scrollDOM.scrollTo(tab.scrollLeft, tab.scrollTop);
   drawTabs();
   status();
@@ -484,6 +484,15 @@ async function run(id: Command) {
       applySettings({ ...settings, preview: !settings.preview });
       view.focus();
       break;
+    case "theme:light":
+    case "theme:dark":
+    case "theme:system": {
+      const next = { ...settings, theme: id.slice(6) as Settings["theme"] };
+      await api.saveSettings(next);
+      applySettings(next);
+      view.focus();
+      break;
+    }
     case "settings":
       await api.preferences(settings);
       break;

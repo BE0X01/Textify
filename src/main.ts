@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  type MenuItemConstructorOptions,
   nativeTheme,
 } from "electron";
 import {
@@ -202,6 +203,16 @@ function setZoom(percent: number) {
   if (ready) win.webContents.send("textify:zoom", zoom);
 }
 
+function themeOption(theme: Settings["theme"], label: string): MenuItemConstructorOptions {
+    return {
+        id: `theme:${theme}`,
+        label,
+        type: "radio",
+        checked: nativeTheme.themeSource === theme,
+        click: () => command(`theme:${theme}`),
+    };
+}
+
 function installMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -234,6 +245,14 @@ function installMenu() {
         label: "보기(&V)",
         submenu: [
           item("마크다운 미리보기 전환", "Ctrl+Shift+M", "preview"),
+          {
+              label: "테마 변경",
+              submenu: [
+                  themeOption("light", "라이트"),
+                  themeOption("dark", "다크"),
+                  themeOption("system", "시스템 설정 따르기"),
+              ],
+          },
           {
             label: "확대",
             accelerator: "Ctrl+Plus",
@@ -334,6 +353,16 @@ function currentWindowPlacement(): WindowPlacement {
     return { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
 }
 
+async function persistSettings(settings: Settings) {
+    await atomicWrite(
+        statePath,
+        JSON.stringify({ settings, session: savedSession, windowPlacement: currentWindowPlacement() }),
+    );
+    nativeTheme.themeSource = settings.theme;
+    const themeItem = Menu.getApplicationMenu()?.getMenuItemById(`theme:${settings.theme}`);
+    if (themeItem) themeItem.checked = true;
+}
+
 async function launch() {
   const raw = await readFile(statePath, "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
@@ -375,7 +404,7 @@ async function launch() {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.key === "Alt" && !input.control && !input.meta) {
       event.preventDefault();
-      if (input.type === "keyDown" && ready) {
+      if (input.type === "keyDown" && ready && !input.isAutoRepeat) {
           win.webContents.send("textify:intercepted-key", "Alt");
       }
       return;
@@ -389,7 +418,7 @@ async function launch() {
         : null;
     if (step === null && input.key !== "0") return;
     event.preventDefault();
-    if (ready) win.webContents.send("textify:intercepted-key", "zoom");
+    if (ready && !input.isAutoRepeat) win.webContents.send("textify:intercepted-key", "zoom");
     setZoom(step === null ? 100 : zoom + step);
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -466,11 +495,7 @@ async function launch() {
       if (!child || event.sender !== child.webContents) return;
       if (typeof updatedCss === "string")
         await atomicWrite(cssPath, updatedCss);
-      await atomicWrite(
-        statePath,
-        JSON.stringify({ settings, session: savedSession, windowPlacement: currentWindowPlacement() }),
-      );
-      nativeTheme.themeSource = settings.theme;
+      await persistSettings(settings);
       win.webContents.send("textify:preferences-saved", settings);
       if (!child.isDestroyed()) child.close();
     },
@@ -489,6 +514,9 @@ async function launch() {
     return readAll(result.filePaths);
   });
   ipcMain.handle("textify:save", (_, request) => save(request));
+  ipcMain.handle("textify:save-settings", (event, settings: Settings) => {
+      if (event.sender === win.webContents) return persistSettings(settings);
+  });
   ipcMain.handle("textify:store", (_, settings, session) =>
     atomicWrite(statePath, JSON.stringify({ settings, session, windowPlacement: currentWindowPlacement() })),
   );

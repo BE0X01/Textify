@@ -69,6 +69,7 @@ export type Command =
   | "undo"
   | "redo"
   | "preview"
+  | `theme:${Settings["theme"]}`
   | "settings"
   | "reloadCss"
   | "editCss"
@@ -113,6 +114,7 @@ export interface Desktop {
     settings: Settings;
   }): Promise<DocumentFile | null>;
   store(settings: Settings, session: Session | null): Promise<void>;
+  saveSettings(settings: Settings): Promise<void>;
   css(): Promise<string>;
   finish(): Promise<void>;
   onFiles(handler: (files: OpenDocument[]) => void): void;

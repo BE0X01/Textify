@@ -20,6 +20,7 @@ const api: Desktop = {
   start: () => ipcRenderer.invoke("textify:start"),
   open: () => ipcRenderer.invoke("textify:open"),
   save: (request) => ipcRenderer.invoke("textify:save", request),
+  saveSettings: (settings) => ipcRenderer.invoke("textify:save-settings", settings),
   store: (settings, session) =>
     ipcRenderer.invoke("textify:store", settings, session),
   css: () => ipcRenderer.invoke("textify:css"),

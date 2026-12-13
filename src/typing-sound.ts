@@ -1,4 +1,4 @@
-import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import recording from "./hayyoth-keyboard.ogg";
 
 type KeySound = "key" | "special" | "space";
@@ -53,6 +53,50 @@ function getAudioContext() {
     return audio;
 }
 
+export function bindTypingSounds(view: EditorView, volume: () => number) {
+    const editor = view.contentDOM;
+    const textKeys = new Set<string>();
+    let lastKeyDown = -Infinity;
+    let languageKeyPressed = false;
+
+    // Capture before CodeMirror handles shortcuts or IME composition.
+    editor.addEventListener("keydown", event => {
+        if (!event.isTrusted || event.target !== editor) return;
+        lastKeyDown = performance.now();
+        if (event.key.length === 1 || event.isComposing ||
+            ["Process", "Unidentified", "Dead"].includes(event.key)) {
+            textKeys.add(event.code || event.key);
+        }
+        if (event.repeat) return;
+        languageKeyPressed = isLanguageKey(event);
+        playTypingSound(keySound(event), volume());
+    }, true);
+
+    editor.addEventListener("keyup", event => {
+        if (!event.isTrusted) return;
+        textKeys.delete(event.code || event.key);
+        if (!isLanguageKey(event)) return;
+        // Some Windows IMEs expose a language switch only as a key release.
+        if (!languageKeyPressed && performance.now() - lastKeyDown > 55) {
+            playTypingSound("special", volume());
+        }
+        languageKeyPressed = false;
+    }, true);
+
+    editor.addEventListener("input", event => {
+        if (!(event instanceof InputEvent) || !event.isTrusted || event.target !== editor || !event.data || textKeys.size ||
+            (event.inputType !== "insertText" && event.inputType !== "insertCompositionText") ||
+            performance.now() - lastKeyDown < 55) return;
+        playTypingSound(/^ +$/.test(event.data) ? "space" : "key", volume());
+    }, true);
+
+    editor.addEventListener("blur", () => {
+        textKeys.clear();
+        languageKeyPressed = false;
+        lastKeyDown = -Infinity;
+    });
+}
+
 export function playTypingSound(kind: KeySound, volume: number) {
     if (!Number.isFinite(volume) || volume <= 0) return;
     void (async () => {
@@ -77,55 +121,5 @@ export function playTypingSound(kind: KeySound, volume: number) {
         source.start();
     })().catch(() => {
         // Audio output can be unavailable while the editor remains usable.
-    });
-}
-
-export function typingSounds(volume: () => number) {
-    return ViewPlugin.fromClass(class {
-        private lastKeyDown = -Infinity;
-        private languageKeyPressed = false;
-
-        constructor(private readonly view: EditorView) {
-            // Capture before CodeMirror handles shortcuts or IME composition.
-            view.contentDOM.addEventListener("keydown", this.keyDown, true);
-            view.contentDOM.addEventListener("keyup", this.keyUp, true);
-        }
-
-        private keyDown = (event: KeyboardEvent) => {
-            if (!event.isTrusted || event.target !== this.view.contentDOM) return;
-            this.languageKeyPressed = isLanguageKey(event);
-            this.lastKeyDown = performance.now();
-            playTypingSound(keySound(event), volume());
-        };
-
-        private keyUp = (event: KeyboardEvent) => {
-            if (!event.isTrusted || !isLanguageKey(event)) return;
-            // Some Windows IMEs expose a language switch only as a key release.
-            if (!this.languageKeyPressed && performance.now() - this.lastKeyDown > 55) {
-                playTypingSound("special", volume());
-            }
-            this.languageKeyPressed = false;
-        };
-
-        update(update: ViewUpdate) {
-            if (update.focusChanged && !update.view.hasFocus) {
-                this.languageKeyPressed = false;
-                this.lastKeyDown = -Infinity;
-            }
-            const level = volume();
-            if (!level || !update.view.hasFocus || !update.docChanged ||
-                performance.now() - this.lastKeyDown < 55) return;
-            if (!update.transactions.some(transaction => transaction.docChanged && transaction.isUserEvent("input.type"))) return;
-            let insertedText = "";
-            update.changes.iterChanges((_from, _to, _newFrom, _newTo, inserted) => {
-                insertedText += inserted.toString();
-            });
-            playTypingSound(/^ +$/.test(insertedText) ? "space" : "key", level);
-        }
-
-        destroy() {
-            this.view.contentDOM.removeEventListener("keydown", this.keyDown, true);
-            this.view.contentDOM.removeEventListener("keyup", this.keyUp, true);
-        }
     });
 }

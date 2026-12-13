@@ -1,5 +1,5 @@
 import { applyFonts } from "./appearance";
-import type { Settings } from "./shared";
+import { defaultSettings, type Settings } from "./shared";
 import { createCssEditor } from "./css-editor";
 import { suggestedName } from "./filename-template";
 
@@ -15,6 +15,9 @@ const editorFont = input("editor-font");
 const folder = input("folder");
 const template = input("template");
 const save = button("save");
+const resetAll = button("reset-all");
+const resetDialog = document.querySelector<HTMLDialogElement>("#reset-settings-dialog")!;
+let baseSettings: Settings;
 const typingSound = input("typing-sound");
 const typingVolume = input("typing-volume");
 const typingVolumeValue = document.querySelector<HTMLOutputElement>("#typing-volume-value")!;
@@ -37,6 +40,14 @@ initial
     initialCss = cssEditor.state.doc.toString();
     selectSection(section);
     applyFonts(settings);
+    fillSettings(settings);
+    save.disabled = false;
+    resetAll.disabled = false;
+  })
+  .catch(showError);
+
+function fillSettings(settings: Settings) {
+    baseSettings = settings;
     theme.value = settings.theme;
     uiFont.value = settings.uiFont;
     editorFont.value = settings.editorFont;
@@ -51,9 +62,7 @@ initial
     folder.value = settings.defaultFolder;
     template.value = settings.filenameTemplate;
     updateFilenameExample();
-    save.disabled = false;
-  })
-  .catch(showError);
+}
 function updateFilenameExample() {
     filenameExample.textContent = suggestedName(template.value.trim());
 }
@@ -78,15 +87,35 @@ function selectSection(section: string) {
 for (const category of categories) {
   category.onclick = () => selectSection(category.dataset.section!);
 }
-button("reset-css").onclick = async () => {
-  try {
+async function restoreDefaultCss() {
     const source = await window.preferences.defaultCss();
-    if (!cssEditor) return;
-    cssEditor.dispatch({ changes: { from: 0, to: cssEditor.state.doc.length, insert: source } });
-    cssEditor.focus();
-  } catch (caught) {
-    showError(caught);
-  }
+    if (cssEditor) {
+        cssEditor.dispatch({ changes: { from: 0, to: cssEditor.state.doc.length, insert: source } });
+    }
+}
+
+button("reset-css").onclick = async () => {
+    try {
+        await restoreDefaultCss();
+        cssEditor?.focus();
+    } catch (caught) {
+        showError(caught);
+    }
+};
+resetAll.onclick = () => resetDialog.showModal();
+resetDialog.querySelector("form")!.onsubmit = async (event) => {
+    if (event.submitter?.getAttribute("value") !== "reset") return;
+    event.preventDefault();
+    resetDialog.close();
+    save.disabled = resetAll.disabled = true;
+    try {
+        await restoreDefaultCss();
+        fillSettings(defaultSettings);
+    } catch (caught) {
+        showError(caught);
+    } finally {
+        save.disabled = resetAll.disabled = false;
+    }
 };
 cssSource.addEventListener("keydown", (event) => {
   if (event.ctrlKey && event.code === "KeyS") {
@@ -113,7 +142,7 @@ form.onsubmit = async (event) => {
     const source = cssEditor?.state.doc.toString() ?? initialCss;
     await window.preferences.save(
       {
-        ...(await initial).settings,
+        ...baseSettings,
         theme: theme.value as Settings["theme"],
         uiFont: uiFont.value.trim(),
         editorFont: editorFont.value.trim(),

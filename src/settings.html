@@ -25,7 +25,7 @@
       <main>
         <section id="general">
           <h1>일반</h1>
-          <label><input id="typing-sound" type="checkbox" /> 키 입력 소리</label>
+          <label class="checkbox-label"><input id="typing-sound" type="checkbox" /> <span>키 입력 소리</span></label>
           <div class="typing-volume-row">
             <label for="typing-volume">키 입력 볼륨</label>
             <input id="typing-volume" type="range" min="0" max="150" step="1" value="120" />
@@ -67,17 +67,9 @@
             <option value="D2Coding"></option>
           </datalist>
           <p>목록에서 고르거나 설치된 글꼴 이름을 입력하세요.</p>
-          <label
-            ><input id="line-numbers" type="checkbox" /> 줄 번호 표시</label
-          >
-          <label
-            ><input id="markdown-gutter" type="checkbox" /> 왼쪽에 마크다운 요소
-            표시</label
-          >
-          <label
-            ><input id="preview" type="checkbox" /> 본문에서 마크다운
-            미리보기</label
-          >
+          <label class="checkbox-label"><input id="line-numbers" type="checkbox" /> <span>줄 번호 표시</span></label>
+          <label class="checkbox-label"><input id="markdown-gutter" type="checkbox" /> <span>왼쪽에 마크다운 요소 표시</span></label>
+          <label class="checkbox-label"><input id="preview" type="checkbox" /> <span>본문에서 마크다운 미리보기</span></label>
           <p>미리보기 중에는 커서가 있는 줄의 문법 기호를 볼 수 있습니다.</p>
         </section>
         <section id="css" hidden>
@@ -152,16 +144,25 @@
         </section>
         <section id="spelling" hidden>
           <h1>맞춤법 검사</h1>
-          <label
-            ><input id="spellcheck" type="checkbox" /> 맞춤법 검사 사용</label
-          >
+          <label class="checkbox-label"><input id="spellcheck" type="checkbox" /> <span>맞춤법 검사 사용</span></label>
         </section>
       </main>
       <footer>
+        <button id="reset-all" type="button" disabled>모든 설정 초기화…</button>
         <span id="error" role="alert"></span
         ><button id="cancel" type="button">닫기</button
         ><button id="save" type="submit" class="primary">저장 및 닫기</button>
       </footer>
     </form>
+    <dialog id="reset-settings-dialog" aria-labelledby="reset-settings-heading" aria-describedby="reset-settings-message">
+      <form method="dialog">
+        <h2 id="reset-settings-heading">모든 설정을 초기화할까요?</h2>
+        <p id="reset-settings-message">사용자 CSS를 포함한 설정을 기본값으로 되돌립니다. 저장 및 닫기를 누르면 적용됩니다.</p>
+        <div class="close-actions">
+          <button value="reset" class="primary">초기화</button>
+          <button value="cancel" autofocus>취소</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>
