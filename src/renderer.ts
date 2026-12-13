@@ -38,6 +38,7 @@ import {
 
 import { applyFonts } from "./appearance";
 import { editorCss } from "./scoped-css";
+import { playTypingSound } from "./typing-sound";
 
 const api = window.textify;
 const element = (id: string) => document.getElementById(id)!;
@@ -148,6 +149,13 @@ function exitEmptyQuote(view: EditorView) {
 }
 
 const extensions = [
+    EditorView.domEventObservers({
+        keydown(event, view) {
+            if (settings.typingSound && event.isTrusted && event.target === view.contentDOM) {
+                playTypingSound(event);
+            }
+        },
+    }),
   Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
   history(),
   highlightActiveLine(),

@@ -16,6 +16,7 @@ export interface Settings {
   uiFont: string;
   editorFont: string;
   exitMode: "ask" | "restore";
+  typingSound: boolean;
   spellcheck: boolean;
   preview: boolean;
   lineNumbers: boolean;
@@ -30,6 +31,7 @@ export const defaultSettings: Settings = {
   uiFont: "",
   editorFont: "",
   exitMode: "ask",
+  typingSound: false,
   spellcheck: false,
   preview: false,
   lineNumbers: true,

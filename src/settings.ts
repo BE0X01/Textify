@@ -38,6 +38,7 @@ initial
     uiFont.value = settings.uiFont;
     editorFont.value = settings.editorFont;
     exit.value = settings.exitMode;
+    input("typing-sound").checked = settings.typingSound;
     input("line-numbers").checked = settings.lineNumbers;
     input("markdown-gutter").checked = settings.markdownGutter;
     input("preview").checked = settings.preview;
@@ -105,6 +106,7 @@ form.onsubmit = async (event) => {
         uiFont: uiFont.value.trim(),
         editorFont: editorFont.value.trim(),
         exitMode: exit.value === "restore" ? "restore" : "ask",
+        typingSound: input("typing-sound").checked,
         preview: input("preview").checked,
         spellcheck: input("spellcheck").checked,
         lineNumbers: input("line-numbers").checked,

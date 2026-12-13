@@ -2,6 +2,7 @@ export function suggestedName(template: string, now = new Date()) {
     const pad = (value: number, length = 2) => String(value).padStart(length, "0");
     const tokens: Record<string, string> = {
         Y: pad(now.getFullYear(), 4),
+        YY: pad(now.getFullYear() % 100),
         M: pad(now.getMonth() + 1),
         D: pad(now.getDate()),
         h: pad(now.getHours()),
@@ -10,7 +11,7 @@ export function suggestedName(template: string, now = new Date()) {
         n: pad(Math.floor(now.getMilliseconds() / 10)),
     };
     const name = template
-        .replace(/([YMDhmsn])%/g, (_, token) => tokens[token])
+        .replace(/(YY|[YMDhmsn])%/g, (_, token) => tokens[token])
         .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
         .trim()
         .replace(/[. ]+$/, "");
