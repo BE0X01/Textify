@@ -1,3 +1,5 @@
+<img src="./Icon_320x320.png" width="80" height="80" alt="Textify 앱 아이콘">
+
 # Textify
 
 Textify는 **Markdown을 본문에서 바로 미리 볼 수 있는 Windows 텍스트 편집기**입니다. 앱을 열면 바로 쓸 수 있고, 메모나 회의록을 일반 `.txt` 파일로 저장할 수 있습니다.
