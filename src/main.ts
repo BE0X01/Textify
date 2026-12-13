@@ -376,7 +376,7 @@ async function launch() {
     if (input.key === "Alt" && !input.control && !input.meta) {
       event.preventDefault();
       if (input.type === "keyDown" && ready) {
-          win.webContents.send("textify:intercepted-key");
+          win.webContents.send("textify:intercepted-key", "Alt");
       }
       return;
     }
@@ -389,7 +389,7 @@ async function launch() {
         : null;
     if (step === null && input.key !== "0") return;
     event.preventDefault();
-    if (ready) win.webContents.send("textify:intercepted-key");
+    if (ready) win.webContents.send("textify:intercepted-key", "zoom");
     setZoom(step === null ? 100 : zoom + step);
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

@@ -149,7 +149,7 @@ function exitEmptyQuote(view: EditorView) {
 }
 
 const extensions = [
-  typingSounds(() => settings.typingSound),
+  typingSounds(() => settings.typingSound ? settings.typingVolume : 0),
   Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
   history(),
   highlightActiveLine(),
@@ -544,8 +544,10 @@ api.onUpdate((version) => {
   updateButton.textContent = version ? "업데이트 " + version : "";
 });
 updateButton.onclick = () => enqueue(() => api.downloadUpdate());
-api.onInterceptedKey(() => {
-    if (settings.typingSound && view?.hasFocus) playTypingSound("key");
+api.onInterceptedKey((key) => {
+    if (settings.typingSound && view?.hasFocus) {
+        playTypingSound(key === "Alt" ? "special" : "key", settings.typingVolume);
+    }
 });
 api.onZoom((percent) => {
   element("zoom").textContent = percent + "%";

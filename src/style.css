@@ -423,7 +423,7 @@
   color: var(--muted);
   line-height: 1.65;
 }
-.preferences input:not([type="checkbox"]),
+.preferences input:not([type="checkbox"], [type="range"]),
 .preferences select {
   border: 1px solid var(--line);
   background: var(--chrome);
@@ -434,6 +434,22 @@
 }
 .preferences input[type="checkbox"] {
   accent-color: var(--accent);
+}
+.preferences .typing-volume-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 220px) 4ch;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.preferences .typing-volume-row input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.preferences .typing-volume-row output {
+  color: var(--muted);
+  text-align: right;
 }
 .preferences .field-row {
   display: flex;

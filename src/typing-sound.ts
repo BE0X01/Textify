@@ -1,24 +1,28 @@
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
+import recording from "./hayyoth-keyboard.ogg";
 
-type KeySound = "key" | "tab" | "enter" | "backspace";
+type KeySound = "key" | "special" | "space";
 
-const profiles = {
-    key:       { length: 0.030, frequency: 1080, decay: 0.0050, click: 0.49, gain: 0.20 },
-    tab:       { length: 0.038, frequency: 800, decay: 0.0065, click: 0.35, gain: 0.18 },
-    enter:     { length: 0.047, frequency: 620, decay: 0.0090, click: 0.44, gain: 0.26 },
-    backspace: { length: 0.034, frequency: 1400, decay: 0.0047, click: 0.59, gain: 0.22 },
+// The Mechvibes pack specifies these boundaries in the original 48 kHz recording.
+const slices: Record<KeySound, readonly [number, number]> = {
+    key: [0, 8960],
+    space: [17198, 25286],
+    special: [25286, 33656],
 };
+const specialKeys = new Set([
+    "Tab", "CapsLock", "Shift", "ShiftLeft", "ShiftRight", "Control", "ControlLeft",
+    "ControlRight", "Alt", "AltGraph", "AltLeft", "AltRight", "Meta", "MetaLeft",
+    "MetaRight", "Enter", "NumpadEnter", "Backspace", "Delete", "Escape", "ContextMenu",
+]);
 
 let audio: AudioContext | undefined;
-const samples = new Map<KeySound, AudioBuffer[]>();
+let output: DynamicsCompressorNode;
+let samples: Promise<Record<KeySound, AudioBuffer>> | undefined;
 
 function keySound(event: KeyboardEvent): KeySound {
-    switch (event.code || event.key) {
-        case "Tab": return "tab";
-        case "Enter": case "NumpadEnter": return "enter";
-        case "Backspace": return "backspace";
-        default: return "key";
-    }
+    if (event.code === "Space" || event.key === " ") return "space";
+    return specialKeys.has(event.code) || specialKeys.has(event.key) || isLanguageKey(event)
+        ? "special" : "key";
 }
 
 function isLanguageKey(event: KeyboardEvent) {
@@ -26,47 +30,57 @@ function isLanguageKey(event: KeyboardEvent) {
         /^(?:Lang[1-5]|Convert|NonConvert)$/.test(event.code);
 }
 
-function makeSample(context: AudioContext, kind: KeySound, variation: number): AudioBuffer {
-    const profile = profiles[kind];
-    const rate = context.sampleRate;
-    const buffer = context.createBuffer(1, Math.ceil(profile.length * rate), rate);
-    const wave = buffer.getChannelData(0);
-    const tone = 2 * Math.PI * profile.frequency * (1 + (variation - 1) * 0.02);
-    let lowNoise = 0;
-    for (let index = 0; index < wave.length; index++) {
-        const time = index / rate;
-        const noise = Math.random() * 2 - 1;
-        lowNoise += (noise - lowNoise) * 0.26;
-        const body = (0.52 * Math.sin(tone * time) + 0.10 * Math.sin(2.15 * tone * time)) *
-            Math.exp(-time / profile.decay);
-        const click = (noise - lowNoise) * profile.click * Math.exp(-time / 0.0015);
-        const attack = Math.min(1, time / 0.00032);
-        const release = Math.min(1, (wave.length - index - 1) / (rate * 0.003));
-        wave[index] = profile.gain * (body + click) * attack * release;
+function sliceRecording(context: AudioContext, decoded: AudioBuffer, kind: KeySound) {
+    const [start, end] = slices[kind].map(frame => Math.round(frame * decoded.sampleRate / 48000));
+    const clip = context.createBuffer(decoded.numberOfChannels, Math.min(end, decoded.length) - start, decoded.sampleRate);
+    for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+        clip.copyToChannel(decoded.getChannelData(channel).subarray(start, end), channel);
     }
-    return buffer;
+    return clip;
 }
 
-export function playTypingSound(kind: KeySound) {
-    try {
-        const context = audio ??= new AudioContext();
-        let variants = samples.get(kind);
-        if (!variants) {
-            variants = [0, 1, 2].map(variation => makeSample(context, kind, variation));
-            samples.set(kind, variants);
-        }
+function getAudioContext() {
+    if (!audio) {
+        audio = new AudioContext();
+        output = audio.createDynamicsCompressor();
+        output.threshold.value = -1;
+        output.knee.value = 0;
+        output.ratio.value = 20;
+        output.attack.value = 0.001;
+        output.release.value = 0.04;
+        output.connect(audio.destination);
+    }
+    return audio;
+}
+
+export function playTypingSound(kind: KeySound, volume: number) {
+    if (!Number.isFinite(volume) || volume <= 0) return;
+    void (async () => {
+        const context = getAudioContext();
+        const ready = context.state === "running" ? Promise.resolve() : context.resume();
+        samples ??= context.decodeAudioData(recording.slice().buffer).then(decoded => ({
+            key: sliceRecording(context, decoded, "key"),
+            special: sliceRecording(context, decoded, "special"),
+            space: sliceRecording(context, decoded, "space"),
+        }));
+        const [clips] = await Promise.all([samples, ready]);
         const source = context.createBufferSource();
-        source.buffer = variants[Math.floor(Math.random() * variants.length)];
-        source.connect(context.destination);
-        source.onended = () => source.disconnect();
-        if (context.state === "running") source.start();
-        else void context.resume().then(() => source.start()).catch(() => source.disconnect());
-    } catch {
+        const gain = context.createGain();
+        source.buffer = clips[kind];
+        gain.gain.value = Math.min(volume, 150) / 100;
+        source.connect(gain);
+        gain.connect(output);
+        source.onended = () => {
+            source.disconnect();
+            gain.disconnect();
+        };
+        source.start();
+    })().catch(() => {
         // Audio output can be unavailable while the editor remains usable.
-    }
+    });
 }
 
-export function typingSounds(enabled: () => boolean) {
+export function typingSounds(volume: () => number) {
     return ViewPlugin.fromClass(class {
         private lastKeyDown = -Infinity;
         private languageKeyPressed = false;
@@ -78,17 +92,17 @@ export function typingSounds(enabled: () => boolean) {
         }
 
         private keyDown = (event: KeyboardEvent) => {
-            if (!enabled() || !event.isTrusted || event.target !== this.view.contentDOM) return;
+            if (!event.isTrusted || event.target !== this.view.contentDOM) return;
             this.languageKeyPressed = isLanguageKey(event);
             this.lastKeyDown = performance.now();
-            playTypingSound(keySound(event));
+            playTypingSound(keySound(event), volume());
         };
 
         private keyUp = (event: KeyboardEvent) => {
             if (!event.isTrusted || !isLanguageKey(event)) return;
             // Some Windows IMEs expose a language switch only as a key release.
-            if (enabled() && !this.languageKeyPressed && performance.now() - this.lastKeyDown > 55) {
-                playTypingSound("key");
+            if (!this.languageKeyPressed && performance.now() - this.lastKeyDown > 55) {
+                playTypingSound("special", volume());
             }
             this.languageKeyPressed = false;
         };
@@ -98,11 +112,15 @@ export function typingSounds(enabled: () => boolean) {
                 this.languageKeyPressed = false;
                 this.lastKeyDown = -Infinity;
             }
-            if (!enabled() || !update.view.hasFocus || !update.docChanged ||
+            const level = volume();
+            if (!level || !update.view.hasFocus || !update.docChanged ||
                 performance.now() - this.lastKeyDown < 55) return;
-            if (update.transactions.some(transaction => transaction.docChanged && transaction.isUserEvent("input.type"))) {
-                playTypingSound("key");
-            }
+            if (!update.transactions.some(transaction => transaction.docChanged && transaction.isUserEvent("input.type"))) return;
+            let insertedText = "";
+            update.changes.iterChanges((_from, _to, _newFrom, _newTo, inserted) => {
+                insertedText += inserted.toString();
+            });
+            playTypingSound(/^ +$/.test(insertedText) ? "space" : "key", level);
         }
 
         destroy() {

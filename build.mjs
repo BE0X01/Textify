@@ -26,6 +26,7 @@ const [desktop, renderer] = await Promise.all([
     bundle: true,
     platform: "browser",
     target: "chrome130",
+    loader: { ".ogg": "binary" },
     minify: true,
     metafile: true,
   }),
@@ -71,5 +72,6 @@ const notices = await Promise.all(
 );
 await writeFile(
   "dist/THIRD-PARTY-NOTICES.txt",
-  notices.join("\n\n" + "=".repeat(68) + "\n\n") + "\n",
+  [await readFile("src/typing-sound-NOTICE.txt", "utf8").then(text => text.trim()), ...notices]
+    .join("\n\n" + "=".repeat(68) + "\n\n") + "\n",
 );

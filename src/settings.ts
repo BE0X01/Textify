@@ -15,6 +15,9 @@ const editorFont = input("editor-font");
 const folder = input("folder");
 const template = input("template");
 const save = button("save");
+const typingSound = input("typing-sound");
+const typingVolume = input("typing-volume");
+const typingVolumeValue = document.querySelector<HTMLOutputElement>("#typing-volume-value")!;
 const cssSource = document.getElementById("css-source")!;
 const filenameExample = document.getElementById("filename-example")!;
 let cssEditor: ReturnType<typeof createCssEditor> | undefined;
@@ -38,7 +41,9 @@ initial
     uiFont.value = settings.uiFont;
     editorFont.value = settings.editorFont;
     exit.value = settings.exitMode;
-    input("typing-sound").checked = settings.typingSound;
+    typingSound.checked = settings.typingSound;
+    typingVolume.valueAsNumber = settings.typingVolume;
+    updateTypingVolume();
     input("line-numbers").checked = settings.lineNumbers;
     input("markdown-gutter").checked = settings.markdownGutter;
     input("preview").checked = settings.preview;
@@ -53,6 +58,13 @@ function updateFilenameExample() {
     filenameExample.textContent = suggestedName(template.value.trim());
 }
 template.addEventListener("input", updateFilenameExample);
+
+function updateTypingVolume() {
+    typingVolume.disabled = !typingSound.checked;
+    typingVolumeValue.value = typingVolume.value + "%";
+}
+typingSound.addEventListener("change", updateTypingVolume);
+typingVolume.addEventListener("input", updateTypingVolume);
 
 function selectSection(section: string) {
   for (const item of categories) {
@@ -106,7 +118,8 @@ form.onsubmit = async (event) => {
         uiFont: uiFont.value.trim(),
         editorFont: editorFont.value.trim(),
         exitMode: exit.value === "restore" ? "restore" : "ask",
-        typingSound: input("typing-sound").checked,
+        typingSound: typingSound.checked,
+        typingVolume: typingVolume.valueAsNumber,
         preview: input("preview").checked,
         spellcheck: input("spellcheck").checked,
         lineNumbers: input("line-numbers").checked,

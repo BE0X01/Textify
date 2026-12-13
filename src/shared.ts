@@ -17,6 +17,7 @@ export interface Settings {
   editorFont: string;
   exitMode: "ask" | "restore";
   typingSound: boolean;
+  typingVolume: number;
   spellcheck: boolean;
   preview: boolean;
   lineNumbers: boolean;
@@ -32,6 +33,7 @@ export const defaultSettings: Settings = {
   editorFont: "",
   exitMode: "ask",
   typingSound: false,
+  typingVolume: 120,
   spellcheck: false,
   preview: false,
   lineNumbers: true,
@@ -93,7 +95,7 @@ export interface Desktop {
   onUpdate(handler: (version: string | null) => void): void;
   menu(bottom: number): Promise<void>;
   preferences(settings: Settings, section?: "general" | "css"): Promise<void>;
-  onInterceptedKey(handler: () => void): void;
+  onInterceptedKey(handler: (key: "Alt" | "zoom") => void): void;
   onZoom(handler: (percent: number) => void): void;
   onPreferences(handler: (settings: Settings) => void): void;
   start(): Promise<{
