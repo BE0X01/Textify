@@ -9,6 +9,8 @@ const api: Desktop = {
   menu: (bottom) => ipcRenderer.invoke("textify:menu", bottom),
   preferences: (settings, section) =>
     ipcRenderer.invoke("textify:preferences", settings, section),
+  onInterceptedKey: (handler) =>
+    ipcRenderer.on("textify:intercepted-key", () => handler()),
   onZoom: (handler) =>
     ipcRenderer.on("textify:zoom", (_event, percent) => handler(percent)),
   onPreferences: (handler) =>

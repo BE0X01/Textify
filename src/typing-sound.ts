@@ -1,62 +1,53 @@
-type KeySound = "letter" | "tab" | "enter" | "backspace";
+import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 
-const switches = {
-    letter:    { length: 0.079, frequency: 330, decay: 0.016, click: 0.44, returnAt: 0.029 },
-    tab:       { length: 0.093, frequency: 265, decay: 0.020, click: 0.34, returnAt: 0.034 },
-    enter:     { length: 0.118, frequency: 188, decay: 0.027, click: 0.30, returnAt: 0.043 },
-    backspace: { length: 0.088, frequency: 292, decay: 0.013, click: 0.55, returnAt: 0.025 },
+type KeySound = "key" | "tab" | "enter" | "backspace";
+
+const profiles = {
+    key:       { length: 0.030, frequency: 1080, decay: 0.0050, click: 0.49, gain: 0.20 },
+    tab:       { length: 0.038, frequency: 800, decay: 0.0065, click: 0.35, gain: 0.18 },
+    enter:     { length: 0.047, frequency: 620, decay: 0.0090, click: 0.44, gain: 0.26 },
+    backspace: { length: 0.034, frequency: 1400, decay: 0.0047, click: 0.59, gain: 0.22 },
 };
 
 let audio: AudioContext | undefined;
 const samples = new Map<KeySound, AudioBuffer[]>();
 
-function keySound(event: KeyboardEvent): KeySound | undefined {
-    if (event.metaKey || ((event.ctrlKey || event.altKey) && !event.getModifierState("AltGraph"))) {
-        return;
-    }
-    const key = event.key === "Process" ? event.code : event.key;
-    switch (key) {
+function keySound(event: KeyboardEvent): KeySound {
+    switch (event.code || event.key) {
         case "Tab": return "tab";
         case "Enter": case "NumpadEnter": return "enter";
         case "Backspace": return "backspace";
-    }
-    if (event.key.length === 1) return "letter";
-    if ((event.isComposing || event.key === "Process") &&
-        /^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Space|Comma|Period|Slash|Semicolon|Quote|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|IntlBackslash)$/.test(event.code)) {
-        return "letter";
+        default: return "key";
     }
 }
 
+function isLanguageKey(event: KeyboardEvent) {
+    return /^(?:HangulMode|HanjaMode|Lang[1-5]|Convert|NonConvert)$/.test(event.key) ||
+        /^(?:Lang[1-5]|Convert|NonConvert)$/.test(event.code);
+}
+
 function makeSample(context: AudioContext, kind: KeySound, variation: number): AudioBuffer {
-    const profile = switches[kind];
+    const profile = profiles[kind];
     const rate = context.sampleRate;
     const buffer = context.createBuffer(1, Math.ceil(profile.length * rate), rate);
     const wave = buffer.getChannelData(0);
-    const tone = 2 * Math.PI * profile.frequency * (1 + (variation - 1) * 0.04);
-    let filteredNoise = 0;
+    const tone = 2 * Math.PI * profile.frequency * (1 + (variation - 1) * 0.02);
+    let lowNoise = 0;
     for (let index = 0; index < wave.length; index++) {
         const time = index / rate;
         const noise = Math.random() * 2 - 1;
-        filteredNoise += (noise - filteredNoise) * 0.16;
-        const highNoise = noise - filteredNoise;
-        const attack = Math.min(1, time / 0.0006);
-        const impact = (0.42 * Math.sin(tone * time) + 0.18 * Math.sin(tone * 2.6 * time) +
-            0.23 * filteredNoise) * Math.exp(-time / profile.decay);
-        const click = highNoise * profile.click * Math.exp(-time / 0.004);
-        const reboundTime = time - profile.returnAt;
-        const rebound = reboundTime < 0 ? 0 :
-            (0.17 * highNoise + 0.09 * Math.sin(tone * 1.5 * reboundTime)) *
-            Math.min(1, reboundTime / 0.0005) * Math.exp(-reboundTime / 0.006);
-        const fadeOut = Math.min(1, (wave.length - index - 1) / (rate * 0.008));
-        wave[index] = 0.24 * (attack * (impact + click) + rebound) * fadeOut;
+        lowNoise += (noise - lowNoise) * 0.26;
+        const body = (0.52 * Math.sin(tone * time) + 0.10 * Math.sin(2.15 * tone * time)) *
+            Math.exp(-time / profile.decay);
+        const click = (noise - lowNoise) * profile.click * Math.exp(-time / 0.0015);
+        const attack = Math.min(1, time / 0.00032);
+        const release = Math.min(1, (wave.length - index - 1) / (rate * 0.003));
+        wave[index] = profile.gain * (body + click) * attack * release;
     }
     return buffer;
 }
 
-export function playTypingSound(event: KeyboardEvent) {
-    const kind = keySound(event);
-    if (!kind) return;
-
+export function playTypingSound(kind: KeySound) {
     try {
         const context = audio ??= new AudioContext();
         let variants = samples.get(kind);
@@ -73,4 +64,50 @@ export function playTypingSound(event: KeyboardEvent) {
     } catch {
         // Audio output can be unavailable while the editor remains usable.
     }
+}
+
+export function typingSounds(enabled: () => boolean) {
+    return ViewPlugin.fromClass(class {
+        private lastKeyDown = -Infinity;
+        private languageKeyPressed = false;
+
+        constructor(private readonly view: EditorView) {
+            // Capture before CodeMirror handles shortcuts or IME composition.
+            view.contentDOM.addEventListener("keydown", this.keyDown, true);
+            view.contentDOM.addEventListener("keyup", this.keyUp, true);
+        }
+
+        private keyDown = (event: KeyboardEvent) => {
+            if (!enabled() || !event.isTrusted || event.target !== this.view.contentDOM) return;
+            this.languageKeyPressed = isLanguageKey(event);
+            this.lastKeyDown = performance.now();
+            playTypingSound(keySound(event));
+        };
+
+        private keyUp = (event: KeyboardEvent) => {
+            if (!event.isTrusted || !isLanguageKey(event)) return;
+            // Some Windows IMEs expose a language switch only as a key release.
+            if (enabled() && !this.languageKeyPressed && performance.now() - this.lastKeyDown > 55) {
+                playTypingSound("key");
+            }
+            this.languageKeyPressed = false;
+        };
+
+        update(update: ViewUpdate) {
+            if (update.focusChanged && !update.view.hasFocus) {
+                this.languageKeyPressed = false;
+                this.lastKeyDown = -Infinity;
+            }
+            if (!enabled() || !update.view.hasFocus || !update.docChanged ||
+                performance.now() - this.lastKeyDown < 55) return;
+            if (update.transactions.some(transaction => transaction.docChanged && transaction.isUserEvent("input.type"))) {
+                playTypingSound("key");
+            }
+        }
+
+        destroy() {
+            this.view.contentDOM.removeEventListener("keydown", this.keyDown, true);
+            this.view.contentDOM.removeEventListener("keyup", this.keyUp, true);
+        }
+    });
 }

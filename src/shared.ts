@@ -93,6 +93,7 @@ export interface Desktop {
   onUpdate(handler: (version: string | null) => void): void;
   menu(bottom: number): Promise<void>;
   preferences(settings: Settings, section?: "general" | "css"): Promise<void>;
+  onInterceptedKey(handler: () => void): void;
   onZoom(handler: (percent: number) => void): void;
   onPreferences(handler: (settings: Settings) => void): void;
   start(): Promise<{
