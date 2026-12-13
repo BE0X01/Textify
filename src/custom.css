@@ -24,7 +24,7 @@
   /* OpenType 기능 · normal 또는 "vert" 1 등의 글꼴 기능 태그 */
   --editor-font-features: normal;
   /* 말머리와 체크박스의 세로 위치 · baseline / middle / 길이 값 */
-  --editor-symbol-align: -.12em;
+  --editor-symbol-align: -0.12em;
   --leading: 1.85;
   --padding: 30px;
 }
@@ -47,39 +47,115 @@
 }
 
 /* 본문 글꼴, 여백, 커서와 현재 줄 */
-#editor .cm-editor { font-size: var(--editor-font-size, var(--size)); }
-#editor .cm-scroller { font-family: var(--editor-font, var(--font)); line-height: var(--leading); }
-#editor .cm-content { padding: var(--padding) 0 40vh; caret-color: var(--accent); }
-#editor .cm-line { padding: 0 14px; }
-#editor .cm-activeLine, #editor .cm-activeLineGutter { background: var(--current-line); }
+#editor .cm-editor {
+  font-size: var(--editor-font-size, var(--size));
+}
+#editor .cm-scroller {
+  font-family: var(--editor-font, var(--font));
+  line-height: var(--leading);
+}
+#editor .cm-content {
+  padding: var(--padding) 0 40vh;
+  caret-color: var(--accent);
+}
+#editor .cm-line {
+  padding: 0 14px;
+}
+#editor .cm-activeLine,
+#editor .cm-activeLineGutter {
+  background: var(--current-line);
+}
 
 /* 줄 번호와 마크다운 요소 표시 */
-#editor .cm-gutters { background: var(--paper); color: var(--muted); border-right: 1px solid var(--line); }
-#editor .cm-lineNumbers .cm-gutterElement { min-width: 38px; padding: 0 6px; }
-#editor .syntax .cm-gutterElement { width: 38px; text-align: center; color: var(--accent); }
+#editor .cm-gutters {
+  background: var(--paper);
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+}
+#editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 38px;
+  padding: 0 6px;
+}
+#editor .syntax .cm-gutterElement {
+  width: 38px;
+  text-align: center;
+  color: var(--accent);
+}
 
 /* 마크다운 제목과 본문 서식 */
-#editor .cm-line.md-h1 { font-size: 2em; font-weight: 700; }
-#editor .cm-line.md-h2 { font-size: 1.65em; font-weight: 700; }
-#editor .cm-line.md-h3 { font-size: 1.38em; font-weight: 700; }
-#editor .cm-line.md-h4 { font-size: 1.2em; font-weight: 700; }
-#editor .tok-strong { font-weight: 700; }
-#editor .tok-emphasis { font-style: italic; }
-#editor .tok-link { text-decoration: underline; }
-#editor .tok-url { color: var(--syntax-url); }
-#editor .tok-monospace { color: var(--syntax-code); }
-#editor .tok-strikethrough { text-decoration: line-through; }
+#editor .cm-line.md-h1 {
+  font-size: 2em;
+  font-weight: 700;
+}
+#editor .cm-line.md-h2 {
+  font-size: 1.65em;
+  font-weight: 700;
+}
+#editor .cm-line.md-h3 {
+  font-size: 1.38em;
+  font-weight: 700;
+}
+#editor .cm-line.md-h4 {
+  font-size: 1.2em;
+  font-weight: 700;
+}
+#editor .tok-strong {
+  font-weight: 700;
+}
+#editor .tok-emphasis {
+  font-style: italic;
+}
+#editor .tok-link {
+  text-decoration: underline;
+}
+#editor .tok-url {
+  color: var(--syntax-url);
+}
+#editor .tok-monospace {
+  color: var(--syntax-code);
+}
+#editor .tok-strikethrough {
+  text-decoration: line-through;
+}
 
 /* 인용, 코드 블록, 구분선, 말머리, 체크박스 */
-#editor .cm-line.md-quote { border-left: 3px solid var(--accent); color: var(--muted); }
-#editor .cm-line.md-code { background: var(--chrome); font-family: Consolas, monospace; }
-#editor .cm-line.md-rule::after { inset: 50% 14px auto; border-top: 1px solid var(--muted); }
-#editor .md-list-mark { color: var(--accent); }
-#editor .md-task-checkbox { margin: 0 .2em 0 0; vertical-align: var(--editor-symbol-align, -.12em); }
+#editor .cm-line.md-quote {
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+#editor .cm-line.md-code {
+  background: var(--chrome);
+  font-family: Consolas, monospace;
+}
+#editor .cm-line.md-rule::after {
+  inset: 50% 14px auto;
+  border-top: 1px solid var(--muted);
+}
+#editor .md-list-mark {
+  color: var(--accent);
+}
+#editor .md-task-checkbox {
+  margin: 0 0.2em 0 0;
+  vertical-align: var(--editor-symbol-align, -0.12em);
+}
 
 /* 찾기 패널과 스크롤바 */
-#editor .cm-panels { color: var(--text); background: var(--chrome); }
-#editor .cm-search button { background: var(--line); color: var(--text); }
-#editor .cm-search input { background: var(--paper); color: var(--text); }
-#editor .cm-searchMatch { background: #ebaf493d; }
-* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+#editor .cm-panels {
+  color: var(--text);
+  background: var(--chrome);
+}
+#editor .cm-search button {
+  background: var(--line);
+  color: var(--text);
+}
+#editor .cm-search input {
+  background: var(--paper);
+  color: var(--text);
+}
+#editor .cm-searchMatch {
+  background: #ebaf493d;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
