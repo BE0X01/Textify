@@ -156,6 +156,7 @@ Var TextifyPreviousMachineDir
 !macroend
 
 !macro customInstall
+  WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "DisplayIcon" '$\"$INSTDIR\Textify.exe$\",0'
   WriteRegStr SHCTX "Software\Classes\Applications\Textify.exe" "FriendlyAppName" "Textify"
   WriteRegExpandStr SHCTX "Software\Classes\Applications\Textify.exe\DefaultIcon" "" "$INSTDIR\resources\textify.ico,0"
   WriteRegStr SHCTX "Software\Classes\Applications\Textify.exe\SupportedTypes" ".txt" ""

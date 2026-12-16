@@ -20,6 +20,8 @@ import { createHash, randomUUID } from "node:crypto";
 import iconv from "iconv-lite";
 import { configureUpdates } from "./updates";
 import { suggestedName } from "./filename-template";
+import { imageStorage } from "./image-storage";
+import { clipboardImageId, referencedClipboardImages, type ImageAction } from "./image-reference";
 import { minimumSize, preferencesBounds, restoreBounds, type WindowPlacement } from "./window-placement";
 import {
   defaultSettings,
@@ -37,6 +39,7 @@ let zoom = 100;
 let preferencesWindow: BrowserWindow | null = null;
 let preferenceDraft: Settings;
 let preferenceSection: "general" | "css";
+let protectedImages = new Set<string>();
 let savedSession: Session | null = null;
 let exiting = false;
 const pending = process.argv
@@ -46,6 +49,7 @@ const pending = process.argv
 const statePath = join(app.getPath("userData"), "workspace.json");
 const cssPath = join(app.getPath("userData"), "custom.css");
 const defaultCssPath = join(__dirname, "custom.css");
+const images = imageStorage(app.getPath("userData"));
 const filters = [
   { name: "텍스트 문서", extensions: ["txt"] },
   { name: "Markdown", extensions: ["md", "markdown"] },
@@ -172,6 +176,7 @@ async function save({
       addBOM: ["utf8-bom", "utf16le", "utf16be"].includes(encoding),
     },
   );
+  await images.retain(text);
   await atomicWrite(path, bytes);
   return {
     path,
@@ -467,9 +472,55 @@ async function launch() {
     const y = Math.max(0, Math.round(bottom * win.webContents.getZoomFactor()));
     Menu.getApplicationMenu()?.popup({ window: win, x: 0, y });
   });
-  ipcMain.handle("textify:preferences", (_, settings, section) =>
-    showPreferences(settings, section),
-  );
+  ipcMain.handle("textify:preferences", (event, settings, section, openImages: string[] = []) => {
+    if (event.sender !== win.webContents || preferencesWindow) return;
+    const sessionImages = (savedSession?.tabs ?? []).flatMap(tab => [
+      ...referencedClipboardImages(tab.text),
+      ...referencedClipboardImages(tab.savedText),
+    ]);
+    protectedImages = new Set([...openImages.filter(id => clipboardImageId.test(id)), ...sessionImages]);
+    return showPreferences(settings, section);
+  });
+  ipcMain.handle("textify:image-thumbnail", (event, type, value, previous) => {
+    if (event.sender === win.webContents) return images.thumbnail(type, value, previous);
+  });
+  ipcMain.handle("textify:image-capture", (event, source: Uint8Array) => {
+    if (event.sender === win.webContents) return images.captureClipboard(source);
+  });
+  ipcMain.handle("textify:image-action", (event, type, value, action) => {
+    if (event.sender === win.webContents && ["open", "paint", "copy"].includes(action)) {
+      return images.action(type, value, action);
+    }
+  });
+  ipcMain.handle("textify:image-menu", event => {
+    if (event.sender !== win.webContents) return;
+    return new Promise<ImageAction | undefined>(done => {
+      let selected: ImageAction | undefined;
+      const item = (label: string, action: ImageAction) => ({ label, click: () => { selected = action; } });
+      Menu.buildFromTemplate([
+        item("열기", "open"),
+        item("그림판으로 열기", "paint"),
+        { type: "separator" },
+        item("복사", "copy"),
+        item("잘라내기", "cut"),
+        item("삭제", "delete"),
+      ]).popup({ window: win, callback: () => done(selected) });
+    });
+  });
+  ipcMain.handle("preferences:image-storage", async (event, clean) => {
+    const child = preferencesWindow;
+    if (!child || event.sender !== child.webContents) return;
+    const storage = await images.status(protectedImages);
+    if (clean !== true || storage.cleanableBytes === 0) return storage;
+    const response = await dialog.showMessageBox(child, {
+      message: "사용하지 않는 임시 이미지를 삭제할까요?",
+      detail: "이 작업은 되돌릴 수 없습니다.",
+      buttons: ["취소", "삭제"],
+      cancelId: 0,
+      defaultId: 0,
+    });
+    return response.response === 1 ? images.status(protectedImages, true) : storage;
+  });
   ipcMain.handle("preferences:get", async () => ({
     settings: preferenceDraft,
     section: preferenceSection,

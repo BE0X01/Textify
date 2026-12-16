@@ -496,6 +496,56 @@
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
 }
+#editor .textify-picture {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  box-sizing: border-box;
+  inline-size: calc(3lh * var(--picture-ratio, 1));
+  block-size: 3lh;
+  margin: 0.1em 0.2em;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #111;
+  cursor: grab;
+}
+@media (prefers-color-scheme: light) {
+  #editor .textify-picture { background: #fff; }
+}
+#editor .textify-picture img {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#editor .textify-picture.is-missing {
+  background: #70747b;
+}
+#editor .textify-picture.is-missing img,
+#editor .textify-picture:not(.is-missing) .textify-picture-missing {
+  display: none;
+}
+#editor .textify-picture-missing {
+  display: grid;
+  place-items: center;
+  inline-size: 1.2em;
+  block-size: 0.9em;
+  border: 2px solid #ededf0;
+  border-radius: 2px;
+}
+#editor .textify-picture-missing::after {
+  content: "";
+  width: 1.42em;
+  height: 2px;
+  transform: rotate(-40deg);
+  background: #ededf0;
+  box-shadow: 0 0 0 1px #70747b;
+}
+#editor .textify-picture.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 #editor .md-list-mark {
   color: var(--accent);
   vertical-align: var(--editor-symbol-align, baseline);

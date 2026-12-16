@@ -26,6 +26,8 @@ import { classHighlighter } from "@lezer/highlight";
 import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { inlineMarkdown, listMarker } from "./inline-markdown";
+import { bindPictureInteractions, editorImages } from "./editor-images";
+import { referencedClipboardImages } from "./image-reference";
 import {
   defaultSettings,
   type Command,
@@ -149,6 +151,7 @@ function exitEmptyQuote(view: EditorView) {
 }
 
 const extensions = [
+  editorImages,
   Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
   history(),
   highlightActiveLine(),
@@ -350,6 +353,7 @@ function activate(tab: Tab) {
   if (!view) {
     view = new EditorView({ parent: element("editor"), state: tab.state });
     bindTypingSounds(view, () => settings.typingSound ? settings.typingVolume : 0);
+    bindPictureInteractions(view);
   } else view.setState(tab.state);
   view.scrollDOM.scrollTo(tab.scrollLeft, tab.scrollTop);
   drawTabs();
@@ -494,7 +498,7 @@ async function run(id: Command) {
       break;
     }
     case "settings":
-      await api.preferences(settings);
+      await showPreferences();
       break;
     case "checkUpdate": {
       const { current, latest, comparison, canDownload } = await api.checkUpdate();
@@ -512,13 +516,21 @@ async function run(id: Command) {
       break;
     }
     case "editCss":
-      await api.preferences(settings, "css");
+      await showPreferences("css");
       break;
     case "reloadCss":
       element("custom").textContent = editorCss(await api.css());
       view.requestMeasure();
       break;
   }
+}
+
+function showPreferences(section?: "css") {
+  const protectedImages = new Set(tabs.flatMap(tab => [
+    ...referencedClipboardImages(tab.state.doc.toString()),
+    ...referencedClipboardImages(tab.saved.toString()),
+  ]));
+  return api.preferences(settings, section, [...protectedImages]);
 }
 
 async function start() {

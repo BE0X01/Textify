@@ -83,7 +83,29 @@ function selectSection(section: string) {
     document.getElementById(item.dataset.section!)!.hidden = !selected;
   }
   if (section === "css") cssEditor?.requestMeasure();
+  if (section === "images") void showImageStorage();
 }
+const clearImages = button("clear-temporary-images");
+const imageSize = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
+function formatBytes(size: number) {
+    if (size < 1024) return imageSize.format(size) + " B";
+    if (size < 1024 ** 2) return imageSize.format(size / 1024) + " KB";
+    return imageSize.format(size / 1024 ** 2) + " MB";
+}
+async function showImageStorage(clean = false) {
+    clearImages.disabled = true;
+    try {
+        const storage = await window.preferences.imageStorage(clean);
+        document.getElementById("image-temporary-size")!.textContent =
+            formatBytes(storage.temporaryBytes) + " · 삭제 가능 " + formatBytes(storage.cleanableBytes);
+        document.getElementById("image-saved-size")!.textContent = formatBytes(storage.savedBytes);
+        clearImages.disabled = storage.cleanableBytes === 0;
+    } catch (caught) {
+        showError(caught);
+    }
+}
+clearImages.onclick = () => void showImageStorage(true);
+
 for (const category of categories) {
   category.onclick = () => selectSection(category.dataset.section!);
 }

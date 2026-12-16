@@ -1,3 +1,5 @@
+import type { ImageAction, ImageStorage, ImageThumbnail } from "./image-reference";
+
 export type Encoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be" | "cp949";
 export type Newline = "\n" | "\r\n" | "\r";
 export interface DocumentFile {
@@ -81,6 +83,7 @@ export interface Preferences {
     css: string;
   }>;
   defaultCss(): Promise<string>;
+  imageStorage(clean?: boolean): Promise<ImageStorage>;
   save(settings: Settings, css?: string): Promise<void>;
   folder(current: string): Promise<string | undefined>;
 }
@@ -95,7 +98,12 @@ export interface Desktop {
   downloadUpdate(): Promise<void>;
   onUpdate(handler: (version: string | null) => void): void;
   menu(bottom: number): Promise<void>;
-  preferences(settings: Settings, section?: "general" | "css"): Promise<void>;
+  preferences(settings: Settings, section?: "general" | "css", protectedImages?: string[]): Promise<void>;
+  imageFilePath(file: File): string;
+  imageThumbnail(type: string, value: string, previous?: string): Promise<ImageThumbnail | null>;
+  captureImage(source: Uint8Array): Promise<string | null>;
+  imageAction(type: string, value: string, action: "open" | "paint" | "copy"): Promise<boolean>;
+  imageMenu(): Promise<ImageAction | undefined>;
   onInterceptedKey(handler: (key: "Alt" | "zoom") => void): void;
   onZoom(handler: (percent: number) => void): void;
   onPreferences(handler: (settings: Settings) => void): void;

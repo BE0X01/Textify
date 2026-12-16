@@ -19,6 +19,7 @@
         <button type="button" data-section="appearance">모양</button>
         <button type="button" data-section="css">사용자 CSS</button>
         <button type="button" data-section="files">파일 관리</button>
+        <button type="button" data-section="images">이미지 보관함</button>
         <button type="button" data-section="shortcuts">단축키</button>
         <button type="button" data-section="spelling">맞춤법 검사</button>
       </nav>
@@ -114,6 +115,15 @@
             <code>h%</code> 시 · <code>m%</code> 분 · <code>s%</code> 초 ·
             <code>n%</code> 초의 소수 부분 두 자리
           </p>
+        </section>
+        <section id="images" hidden>
+          <h1>이미지 보관함</h1>
+          <dl>
+            <dt>임시 이미지</dt><dd id="image-temporary-size">—</dd>
+            <dt>저장된 문서의 이미지</dt><dd id="image-saved-size">—</dd>
+          </dl>
+          <button id="clear-temporary-images" type="button" disabled>임시 이미지 삭제</button>
+          <p>열린 문서나 복원 세션에서 참조하는 이미지는 보호합니다.</p>
         </section>
         <section id="shortcuts" hidden>
           <h1>단축키</h1>
