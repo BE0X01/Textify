@@ -22,6 +22,7 @@ export interface Settings {
   typingVolume: number;
   spellcheck: boolean;
   preview: boolean;
+  excludeWhitespace: boolean;
   lineNumbers: boolean;
   markdownGutter: boolean;
   indent: "spaces" | "tab";
@@ -38,6 +39,7 @@ export const defaultSettings: Settings = {
   typingVolume: 120,
   spellcheck: false,
   preview: false,
+  excludeWhitespace: false,
   lineNumbers: true,
   markdownGutter: true,
   indent: "spaces",

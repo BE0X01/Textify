@@ -16,6 +16,7 @@ import {
   undo,
   redo,
 } from "@codemirror/commands";
+import { scrollMarkers } from "./scroll-markers";
 import { searchKeymap, openSearchPanel } from "@codemirror/search";
 import {
   indentUnit,
@@ -63,6 +64,7 @@ interface Tab extends Omit<
   saved: Text;
   title: string;
   count: number;
+  nonWhitespaceCount: number;
 }
 
 class Marker extends GutterMarker {
@@ -151,6 +153,8 @@ function exitEmptyQuote(view: EditorView) {
 }
 
 const extensions = [
+  scrollMarkers,
+  EditorState.allowMultipleSelections.of(true),
   editorImages,
   Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
   history(),
@@ -181,9 +185,10 @@ const extensions = [
     active.state = update.state;
     if (update.docChanged) {
       update.changes.iterChanges((from, to, _a, _b, inserted) => {
-        active.count +=
-          characters(inserted.toString()) -
-          characters(update.startState.sliceDoc(from, to));
+        const added = characters(inserted.toString());
+        const removed = characters(update.startState.sliceDoc(from, to));
+        active.count += added.total - removed.total;
+        active.nonWhitespaceCount += added.nonWhitespace - removed.nonWhitespace;
       });
       updateTitle();
     }
@@ -192,9 +197,13 @@ const extensions = [
 ];
 
 function characters(text: string) {
-  let count = 0;
-  for (const char of text) if (char !== "\n") count++;
-  return count;
+  let total = 0;
+  let nonWhitespace = 0;
+  for (const char of text) {
+    total++;
+    if (!/\s/u.test(char)) nonWhitespace++;
+  }
+  return { total, nonWhitespace };
 }
 function dirty(tab: Tab) {
   return !tab.saved.eq(tab.state.doc) || tab.newline !== (tab.file?.newline ?? "\n");
@@ -210,13 +219,15 @@ function makeTab(open?: OpenDocument, snapshot?: TabSnapshot): Tab {
     selection: snapshot && { anchor: snapshot.anchor, head: snapshot.head },
   });
   const file = snapshot?.file ?? open?.file ?? null;
+  const count = characters(text);
   const tab: Tab = {
     id: snapshot?.id ?? crypto.randomUUID(),
     title: file?.name ?? "제목 없음 " + ++serial,
     state,
     file,
     newline: snapshot?.newline ?? file?.newline ?? "\n",
-    count: characters(text),
+    count: count.total,
+    nonWhitespaceCount: count.nonWhitespace,
     saved: snapshot ? Text.of(snapshot.savedText.split("\n")) : state.doc,
     scrollTop: snapshot?.scrollTop ?? 0,
     scrollLeft: snapshot?.scrollLeft ?? 0,
@@ -257,7 +268,11 @@ function status() {
   const { doc, selection } = active.state;
   const head = selection.main.head;
   const line = doc.lineAt(head);
-  element("count").textContent = active.count.toLocaleString() + "자";
+  const count = element("count");
+  const excluding = settings.excludeWhitespace;
+  count.textContent = (excluding ? "(공백제외) " : "") +
+    (excluding ? active.nonWhitespaceCount : active.count).toLocaleString() + "자";
+  count.setAttribute("aria-pressed", String(excluding));
   element("lines").textContent = "총 " + doc.lines + "줄";
   element("position").textContent =
     "Ln " + line.number + ", Col " + (head - line.from + 1);
@@ -588,6 +603,13 @@ for (const [button, id] of Object.entries({
   element(button).onclick = () => enqueue(() => run(id));
 for (let width = 1; width <= 16; width++)
   indentWidth.add(new Option(String(width), String(width)));
+element("count").onclick = () => enqueue(async () => {
+  const next = { ...settings, excludeWhitespace: !settings.excludeWhitespace };
+  await api.saveSettings(next);
+  settings = next;
+  status();
+  view.focus();
+});
 element("newline").onclick = () => enqueue(() => {
     active.newline = nextNewline(active.newline);
     updateTitle();

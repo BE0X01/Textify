@@ -29,6 +29,7 @@
   --editor-checkbox-offset: 0px;
   --leading: 1.85;
   --padding: 30px;
+  --editor-text-padding-left: 14px;
 }
 
 /* 라이트 테마의 편집 영역 색상 */
@@ -62,6 +63,7 @@
 }
 #editor .cm-line {
   padding: 0 14px;
+  padding-inline-start: var(--editor-text-padding-left, 14px);
 }
 #editor .cm-activeLine,
 #editor .cm-activeLineGutter {

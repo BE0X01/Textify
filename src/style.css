@@ -247,6 +247,39 @@
   line-height: var(--leading);
   overflow: auto;
 }
+#editor .cm-scroller {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+#editor .cm-scroller::-webkit-scrollbar { width: 11px; height: 11px; }
+#editor .cm-scroller::-webkit-scrollbar-track { background: var(--paper); }
+#editor .cm-scroller::-webkit-scrollbar-thumb {
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--scroll-thumb) 72%, transparent);
+}
+#editor .cm-scroller::-webkit-scrollbar-thumb:hover,
+#editor .cm-scroller::-webkit-scrollbar-thumb:active { background: var(--scroll-thumb); }
+#editor .editor-scroll-markers {
+  position: absolute;
+  inset-inline-end: 11px;
+  width: 7px;
+  pointer-events: none;
+  z-index: 5;
+}
+#editor .editor-scroll-markers span {
+  position: absolute;
+  height: 2px;
+  transform: translateY(-50%);
+}
+#editor .editor-scroll-matches span {
+  inset-inline: 0 2px;
+  background: var(--editor-search-marker, #da9e32);
+}
+#editor .editor-scroll-caret {
+  inset-inline: 2px 0;
+  background: var(--editor-caret-marker, var(--accent));
+}
 #editor .cm-content {
   padding: var(--padding) 0 40vh;
   caret-color: var(--accent);
@@ -259,6 +292,7 @@
 }
 #editor .cm-line {
   padding: 0 14px;
+  padding-inline-start: var(--editor-text-padding-left, 14px);
 }
 #editor .cm-gutters {
   background: var(--paper);
